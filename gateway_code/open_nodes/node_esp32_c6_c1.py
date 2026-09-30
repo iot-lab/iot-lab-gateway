@@ -32,7 +32,10 @@ import termios
 import serial
 from serial import SerialException
 
-import RPi.GPIO as GPIO
+try:
+    import RPi.GPIO as GPIO
+except ImportError:
+    GPIO = None
 
 from gateway_code.config import static_path
 from gateway_code import common
@@ -161,6 +164,9 @@ class NodeEsp32C6C1(NodeBinBase):
     @logger_call("ESP32-C6C1: Reset OpenNode")
     def esp_reset(self):
         """ Hard reset board """
+        if GPIO is None:
+            LOGGER.warning("No RPi.GPIO module available, cannot reset")
+            return 1
         LOGGER.debug("Reset ESP32-C6C1 board")
         GPIO.setmode(GPIO.BCM)
         GPIO.setup(self.GPIO_RESET, GPIO.OUT)
