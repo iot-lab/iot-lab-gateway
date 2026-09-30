@@ -85,7 +85,7 @@ class GatewayManager:  # pylint:disable=too-many-instance-attributes
 
     @staticmethod
     def _board_require_power_cycle(board):
-        """nrf52dk, nrf52840dk and lopy4requires a power cycle after exp_start.
+        """nrf52dk, nrf52840dk and lopy4 require a power cycle after exp_start.
 
         >>> GatewayManager._board_require_power_cycle("nrf52dk")
         True
@@ -186,7 +186,7 @@ class GatewayManager:  # pylint:disable=too-many-instance-attributes
         ret_val += self.control_node.start_experiment(profile)
         ret_val += self._start_gpio_events(profile, socket_addr)
 
-        # nrf52dk and nrf52840dk needs a power cycle before their serial
+        # nrf52dk, nrf52840dk and lopy4 need a power cycle before their serial
         # even after idle_firmware flash
         if self._board_require_power_cycle(self.open_node.TYPE):
             LOGGER.info("Power cycle node %s", self.control_node.node_id.replace("_", "-"))
