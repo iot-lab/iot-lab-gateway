@@ -1,0 +1,6 @@
+{
+    "profilename": "invalid_streaming_stream",
+    "power": "dc",
+    "outputs": ["streaming"],
+    "streaming": {"streams": ["sniffer"]}
+}

@@ -51,6 +51,35 @@ class TestConfig(unittest.TestCase):
             self.assertEqual("m3", config.read_config("board_type"))
             self.assertEqual("turtlebot2", config.read_config("robot"))
 
+    def test_read_config_raw(self):
+        with mock.patch(utils.CFG_VAR_PATH, utils.test_cfg_dir("m3_streaming")):
+            # unchanged, while read_config lowers and replaces '-'
+            self.assertEqual(
+                "https://ingest.iot-lab.info:8443", config.read_config_raw("streaming_url")
+            )
+            self.assertEqual(
+                "https://ingest.iot_lab.info:8443", config.read_config("streaming_url")
+            )
+            self.assertRaises(IOError, config.read_config_raw, "robot")
+            self.assertEqual(None, config.read_config_raw("robot", None))
+
+    def test_read_gpios(self):
+        with mock.patch(utils.CFG_VAR_PATH, utils.test_cfg_dir("m3_streaming")):
+            # invalid lines are ignored
+            self.assertEqual(
+                [
+                    {"name": "gpio1", "source": "control_node", "line": 1},
+                    {"name": "gpio2", "source": "control_node", "line": 2},
+                ],
+                config.read_gpios(),
+            )
+        with mock.patch(utils.CFG_VAR_PATH, utils.test_cfg_dir("m3_no_robot")):
+            self.assertEqual([], config.read_gpios())
+        with mock.patch.object(config, "read_config_raw", return_value="{invalid"):
+            self.assertEqual([], config.read_gpios())
+        with mock.patch.object(config, "read_config_raw", return_value='{"a": 1}'):
+            self.assertEqual([], config.read_gpios())
+
     def test_default_profile(self):
         default_profile_dict = {
             "power": "dc",

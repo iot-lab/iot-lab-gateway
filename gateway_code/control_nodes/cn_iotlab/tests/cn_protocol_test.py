@@ -206,6 +206,18 @@ class TestProtocolRadio(unittest.TestCase):
         self.assertEqual(0, self.protocol._stop_radio.call_count)
         self.assertEqual(1, self.protocol._config_radio_sniffer.call_count)
 
+    def test_config_gpio(self):
+        """Configure GPIO events"""
+        self.sender.return_value = ["config_gpio", "ACK"]
+        self.assertEqual(0, self.protocol.config_gpio([2, 1, 2]))
+        self.sender.assert_called_with(["config_gpio", "start", "gpio1,gpio2"])
+
+        self.assertEqual(0, self.protocol.config_gpio([]))
+        self.sender.assert_called_with(["config_gpio", "stop"])
+
+        self.sender.return_value = ["config_gpio", "NACK"]
+        self.assertEqual(1, self.protocol.config_gpio([1]))
+
     def test_config_radio_with_none(self):
         """Configure radio with None Radio profile"""
 

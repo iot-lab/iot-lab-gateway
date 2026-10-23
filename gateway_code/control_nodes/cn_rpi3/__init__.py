@@ -71,7 +71,9 @@ class ControlNodeRpi3(ControlNodeBase):
         return None
 
     @logger_call("Control node: Start")
-    def start(self, exp_id, exp_files=None):  # pylint:disable=unused-argument
+    def start(
+        self, exp_id, exp_files=None, socket_addr=None, stream_period_ms=0
+    ):  # pylint:disable=unused-argument
         """Start ControlNode serial interface"""
         ret_val = 0
         ret_val += self.open_start("dc")

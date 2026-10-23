@@ -1,0 +1,6 @@
+{
+    "profilename": "invalid_streaming_period",
+    "power": "dc",
+    "outputs": ["streaming"],
+    "streaming": {"period": -1}
+}

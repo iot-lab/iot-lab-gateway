@@ -91,6 +91,8 @@ class GatewayRest(bottle.Bottle):
         :param exp_id: experiment id
 
         Query string: 'timeout' int
+        Multipart: 'firmware' and 'profile' files, 'token' (experiment token,
+        to stream the measures). The token is never logged.
         """
 
         LOGGER.debug("REST: Start experiment: %s-%i", user, exp_id)
@@ -112,7 +114,9 @@ class GatewayRest(bottle.Bottle):
             LOGGER.error("REST: Invalid json for profile")
             return {"ret": 1}
 
-        ret = self.gateway_manager.exp_start(user, exp_id, firmware, profile, timeout)
+        token = request.forms.get("token") or None  # pylint:disable=no-member
+
+        ret = self.gateway_manager.exp_start(user, exp_id, firmware, profile, timeout, token)
         # cleanup of temp file
         if firmware_file is not None:
             firmware_file.close()

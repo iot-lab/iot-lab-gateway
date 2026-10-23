@@ -131,3 +131,39 @@ class TestsMixedProfile(unittest.TestCase):
             ret = Profile.from_dict(NodeM3, profile_dict(profile_file))
             self.assertTrue(ret.radio is not None, str(ret))
             self.assertTrue(ret.consumption is not None, str(ret))
+
+
+class TestsOutputsProfile(unittest.TestCase):
+
+    def test_default_outputs(self):
+        ret = Profile.from_dict(NodeM3, profile_dict(PROFILES_DIR + "simple_1.json"))
+        self.assertEqual(["oml"], ret.outputs)
+        self.assertIsNone(ret.streaming)
+        self.assertIsNone(ret.events)
+
+    def test_outputs_profiles(self):
+        ret = Profile.from_dict(NodeM3, profile_dict(PROFILES_DIR + "outputs_1.json"))
+        self.assertEqual(["oml", "jsonl", "streaming"], ret.outputs)
+        self.assertEqual(500, ret.streaming.period)
+        self.assertEqual(["consumption", "event"], ret.streaming.streams)
+        self.assertEqual(["gpio1", "gpio2"], ret.events.gpios)
+
+        # streaming defaults
+        ret = Profile.from_dict(NodeM3, profile_dict(PROFILES_DIR + "outputs_2.json"))
+        self.assertEqual(["streaming"], ret.outputs)
+        self.assertEqual(100, ret.streaming.period)
+        self.assertEqual(["consumption", "radio", "event"], ret.streaming.streams)
+
+    def test_no_outputs(self):
+        ret = Profile.from_dict(NodeM3, {"profilename": "p", "power": "dc", "outputs": []})
+        self.assertEqual([], ret.outputs)
+
+    def test_invalid_outputs_profiles(self):
+        files = [
+            PROFILES_DIR + _json
+            for _json in os.listdir(PROFILES_DIR)
+            if re.match("invalid_outputs", _json)
+        ]
+        self.assertEqual(4, len(files))
+        for profile_file in files:
+            self.assertRaises(ValueError, Profile.from_dict, NodeM3, profile_dict(profile_file))

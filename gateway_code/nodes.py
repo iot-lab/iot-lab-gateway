@@ -57,8 +57,13 @@ class ControlNodeBase(NodeBase):
     """Class to inherit, for control node classes"""
 
     @abc.abstractmethod
-    def start(self, exp_id, exp_files=None):
-        """This method is called when starting an experiment"""
+    def start(self, exp_id, exp_files=None, socket_addr=None, stream_period_ms=0):
+        """This method is called when starting an experiment
+
+        :param exp_files: experiment files, OML ones and 'jsonl_<stream>'
+        :param socket_addr: streaming socket of the measures, None for none
+        :param stream_period_ms: streamed consumption downsampling period
+        """
         # pragma: no cover
 
     @abc.abstractmethod
@@ -95,6 +100,14 @@ class ControlNodeBase(NodeBase):
     def flash(self, firmware_path=None, binary=False, offset=0):
         """Flash firmware on the control_node"""
         # pragma: no cover
+
+    def config_gpio_events(self, gpios):
+        """Configure the events of the control node GPIO lines
+
+        :param gpios: CN GPIO line numbers, empty to stop the events
+        Control nodes without GPIO events accept only an empty list.
+        """
+        return 1 if gpios else 0
 
 
 class OpenNodeBase(NodeBase):

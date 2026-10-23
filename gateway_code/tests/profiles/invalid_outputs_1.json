@@ -1,0 +1,5 @@
+{
+    "profilename": "invalid_output",
+    "power": "dc",
+    "outputs": ["oml", "csv"]
+}

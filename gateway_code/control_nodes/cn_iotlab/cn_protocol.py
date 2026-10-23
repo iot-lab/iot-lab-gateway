@@ -124,6 +124,18 @@ class Protocol:
         ret = self.send_cmd(cmd)
         return ret
 
+    def config_gpio(self, gpios):
+        """Configure the events of GPIO lines on control node
+
+        :param gpios: CN GPIO line numbers (1, 2), empty to stop
+        """
+        # config_gpio stop
+        # config_gpio start <gpio1,gpio2>
+        if not gpios:
+            return self.send_cmd(["config_gpio", "stop"])
+        names = ",".join(f"gpio{line}" for line in sorted(set(gpios)))
+        return self.send_cmd(["config_gpio", "start", names])
+
     def config_radio(self, radio):
         """Configure radio measures on control node
 

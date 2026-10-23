@@ -55,7 +55,7 @@ def query_string(query_str):
     return {"QUERY_STRING": query_str}
 
 
-class TestRestMethods(unittest.TestCase):
+class TestRestMethods(unittest.TestCase):  # pylint:disable=too-many-public-methods
 
     EXP_START = "/exp/start/123/user"
 
@@ -134,6 +134,14 @@ class TestRestMethods(unittest.TestCase):
         self.assertTrue("idle.elf" in call_args[2])
         self.assertEqual(self.PROFILE_DICT, call_args[3])
 
+    def test_exp_start_token(self):
+        self.g_m.exp_start.return_value = 0
+
+        files = [("profile", "profile.json", self.PROFILE_STR.encode())]
+        ret = self.server.post(self.EXP_START, params={"token": "0123-abcd"}, upload_files=files)
+        self.assertEqual(0, ret.json["ret"])
+        self.g_m.exp_start.assert_called_with("user", 123, None, self.PROFILE_DICT, 0, "0123-abcd")
+
     def test_exp_start_invalid_profile(self):
 
         files = [("profile", "inval_profile.json", b"invalid json profile}")]
@@ -148,7 +156,7 @@ class TestRestMethods(unittest.TestCase):
         self.assertEqual(0, ret.json["ret"])
 
         # validate
-        self.g_m.exp_start.assert_called_with("user", 123, None, None, 0)
+        self.g_m.exp_start.assert_called_with("user", 123, None, None, 0, None)
         self.assertEqual(0, ret.json["ret"])
 
     def test_exp_start_valid_duration(self):
@@ -156,16 +164,16 @@ class TestRestMethods(unittest.TestCase):
 
         extra = query_string("timeout=12")
         self.server.post(self.EXP_START, extra_environ=extra)
-        self.g_m.exp_start.assert_called_with("user", 123, None, None, 12)
+        self.g_m.exp_start.assert_called_with("user", 123, None, None, 12, None)
 
         # invalid data
         extra = query_string("timeout=ten_minutes")
         self.server.post(self.EXP_START, extra_environ=extra)
-        self.g_m.exp_start.assert_called_with("user", 123, None, None, 0)
+        self.g_m.exp_start.assert_called_with("user", 123, None, None, 0, None)
 
         extra = query_string("timeout=-1")
         self.server.post(self.EXP_START, extra_environ=extra)
-        self.g_m.exp_start.assert_called_with("user", 123, None, None, 0)
+        self.g_m.exp_start.assert_called_with("user", 123, None, None, 0, None)
 
     def test_exp_start_multipart_without_files(self):
         self.g_m.exp_start.return_value = 0
@@ -173,7 +181,7 @@ class TestRestMethods(unittest.TestCase):
         ret = self.server.post(self.EXP_START, content_type="multipart/form-data")
 
         self.assertEqual(0, ret.json["ret"])
-        self.g_m.exp_start.assert_called_with("user", 123, None, None, 0)
+        self.g_m.exp_start.assert_called_with("user", 123, None, None, 0, None)
 
     def test_exp_stop(self):
         self.g_m.exp_stop.return_value = 0
