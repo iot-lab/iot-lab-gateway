@@ -49,6 +49,15 @@ EXP_FILES = {
     "sniffer": "sniffer/{node_id}.oml",
     "log": "log/{node_id}.log",
 }
+# JSON lines files of the measures, same directories as the OML files.
+# Experiment files keys: 'jsonl_<stream>'
+JSONL_PREFIX = "jsonl_"
+JSONL_FILES = {
+    "consumption": "consumption/{node_id}.jsonl",
+    "radio": "radio/{node_id}.jsonl",
+    "event": "event/{node_id}.jsonl",
+    "sniffer": "sniffer/{node_id}.jsonl",
+}
 
 
 def create_user_file(file_path, mode="w"):
@@ -68,6 +77,41 @@ def clean_user_file(file_path):
 
 
 DEFAULT_PROFILE = json.load(open(static_path("default_profile.json")))
+
+
+def read_config_raw(key, default=IOError):
+    """Read 'key' from config as is (stripped). If 'key' is not present
+    raise an IOError if 'default' is not provided."""
+    entry = os.path.join(GATEWAY_CONFIG_PATH, key)
+    try:
+        with open(entry) as _conf:
+            return _conf.read().strip()
+    except IOError:
+        if default is IOError:  # not provided
+            raise
+        return default
+
+
+def read_gpios():
+    """GPIO lines of the node (conf/gpios, JSON list), empty if none.
+
+    Each line: {"name": "gpio1", "source": "control_node"|"gateway",
+    "line": <CN GPIO number or gpiochip line name>}
+    """
+    try:
+        gpios = json.loads(read_config_raw("gpios", "[]"))
+    except ValueError:
+        return []
+    if not isinstance(gpios, list):
+        return []
+    return [
+        gpio
+        for gpio in gpios
+        if isinstance(gpio, dict)
+        and gpio.get("name")
+        and gpio.get("source") in ("control_node", "gateway")
+        and "line" in gpio
+    ]
 
 
 def read_config(key, default=IOError):

@@ -28,7 +28,7 @@ from gateway_code import config, nodes, profile
 
 
 # Implemented as a class to be loaded dynamically and allow mocking in tests
-class BoardConfig:  # pylint:disable=too-few-public-methods
+class BoardConfig:  # pylint:disable=too-few-public-methods,too-many-instance-attributes
     """Class BoardConfig, aggregates all the configuration.
 
     It's a class because it should be evaluated at runtime to allow mocking.
@@ -52,6 +52,12 @@ class BoardConfig:  # pylint:disable=too-few-public-methods
 
         self.robot_type = config.read_config("robot", None)
         self.node_id = config.read_config("hostname")
+        self.site = config.read_config("site", None)
+
+        # GPIO lines of the open node (conf/gpios)
+        self.gpios = config.read_gpios()
+        # ingest proxy of the streamed measures, no streaming without it
+        self.streaming_url = config.read_config_raw("streaming_url", None)
 
         self.profile_from_dict = functools.partial(profile.Profile.from_dict, self.board_class)
         self.default_profile = self.profile_from_dict(config.DEFAULT_PROFILE)

@@ -33,7 +33,10 @@ from threading import RLock, Timer
 from gateway_code import board_config, common, config, gateway_logging
 from gateway_code.autotest import autotest
 from gateway_code.common import logger_call, wait_no_tty, wait_tty
+from gateway_code.profile import Profile
 from gateway_code.utils import elftarget
+from gateway_code.utils.fluent_bit import FluentBit
+from gateway_code.utils.gpio_events import GpioEvents
 
 LOGGER = gateway_logging.LOGGER
 
@@ -64,6 +67,11 @@ class GatewayManager:  # pylint:disable=too-many-instance-attributes
         self.experiment_is_running = False
         self.user_log_handler = None
         self.timeout_timer = None
+
+        # measures streaming and GPIO events of the current experiment
+        self.fluent_bit = None
+        self.cn_gpio_events = []
+        self.gateway_gpio_events = None
 
     @logger_call("Gateway Manager : Setup")
     def setup(self):
@@ -100,6 +108,7 @@ class GatewayManager:  # pylint:disable=too-many-instance-attributes
         firmware_path=None,
         profile_dict=None,
         timeout=0,
+        token=None,
     ):  # pylint: disable=R0913,R0917
         """
         Start an experiment
@@ -109,6 +118,7 @@ class GatewayManager:  # pylint:disable=too-many-instance-attributes
         :param firmware_path: path of the firmware file to use, can be None
         :param profile_dict: monitoring profile
         :param timeout: Experiment expiration timeout. On 0 no timeout.
+        :param token: experiment token, required to stream the measures
 
         Experiment start steps
 
@@ -144,15 +154,21 @@ class GatewayManager:  # pylint:disable=too-many-instance-attributes
             LOGGER.info("Create user exp folder")
             self._create_user_exp_folders(user, exp_id)
 
-        self.exp_files = self.create_user_exp_files(self.board_cfg.node_id, user, exp_id)
+        outputs = profile.outputs if profile is not None else list(Profile.DEFAULT_OUTPUTS)
+        self.exp_files = self.create_user_exp_files(self.board_cfg.node_id, user, exp_id, outputs)
 
         # Create user log
         self.user_log_handler = gateway_logging.user_logger(self.exp_files["log"])
         LOGGER.addHandler(self.user_log_handler)
         LOGGER.info("Start experiment: %s-%i", user, exp_id)
 
+        # Measures streaming, before the control node sends them
+        socket_addr, stream_period_ms = self._start_streaming(profile, token)
+
         # Init ControlNode
-        ret_val += self.control_node.start(self.exp_id, self.exp_files)
+        ret_val += self.control_node.start(
+            self.exp_id, self.exp_files, socket_addr, stream_period_ms
+        )
 
         # with Pycom boards, trigger 2 power-cycle to ensure REPL is correctly
         # started
@@ -167,6 +183,7 @@ class GatewayManager:  # pylint:disable=too-many-instance-attributes
         ret_val += self.open_node.setup(firmware_path)
         # Configure experiment and monitoring on ControlNode
         ret_val += self.control_node.start_experiment(profile)
+        ret_val += self._start_gpio_events(profile, socket_addr)
 
         # nrf52dk and nrf52840dk needs a power cycle before their serial
         # becomes fully usable.
@@ -227,6 +244,7 @@ class GatewayManager:  # pylint:disable=too-many-instance-attributes
             self.timeout_timer = None
 
         # Cleanup Control node Monitoring and experiment #
+        ret_val += self._stop_gpio_events()
         ret_val += self.control_node.stop_experiment()
         # Pycom TTY must be available before it's teared down.
         if self.open_node.TYPE == "pycom":
@@ -235,6 +253,8 @@ class GatewayManager:  # pylint:disable=too-many-instance-attributes
         ret_val += self.open_node.teardown()
         # Stop control node interaction
         self.control_node.stop()
+        # Stream the last measures, after the control node stopped sending
+        ret_val += self._stop_streaming()
 
         # Remove empty user experiment files
         self.cleanup_user_exp_files(self.exp_files)
@@ -372,16 +392,118 @@ class GatewayManager:  # pylint:disable=too-many-instance-attributes
 
     # Experiment files and folder management methods
 
+    def _start_streaming(self, profile, token):
+        """Start the measures streaming if the profile asks for it
+
+        Streaming errors don't stop the experiment: logged in the user log.
+        :returns: (socket_addr, stream_period_ms), socket_addr None if no
+                  streaming
+        """
+        if profile is None or "streaming" not in profile.outputs:
+            return None, 0
+        if self.board_cfg.streaming_url is None:
+            LOGGER.error("Streaming not available on this node, measures not streamed")
+            return None, 0
+        if not token:
+            LOGGER.error("No experiment token, measures not streamed")
+            return None, 0
+
+        labels = {
+            "site": self.board_cfg.site or "",
+            "node": self.board_cfg.node_id,
+            "archi": self.open_node.TYPE,
+            "exp_id": self.exp_id,
+            "user": self.user,
+        }
+        self.fluent_bit = FluentBit(
+            self.board_cfg.streaming_url,
+            token,
+            self.exp_id,
+            labels,
+            profile.streaming.streams,
+        )
+        if self.fluent_bit.start():
+            LOGGER.error("Streaming start failed, measures not streamed")
+            self.fluent_bit = None
+            return None, 0
+        return self.fluent_bit.socket_addr, profile.streaming.period
+
+    def _stop_streaming(self):
+        """Stop the measures streaming"""
+        if self.fluent_bit is None:
+            return 0
+        ret = self.fluent_bit.stop()
+        self.fluent_bit = None
+        return ret
+
+    def _start_gpio_events(self, profile, socket_addr):
+        """Start the events of the profile GPIO lines (conf/gpios)
+
+        Control node lines are configured on the control node, gateway lines
+        are read on the gateway.
+        """
+        if profile is None or profile.events is None:
+            return 0
+        lines = {gpio["name"]: gpio for gpio in self.board_cfg.gpios}
+        unknown = [name for name in profile.events.gpios if name not in lines]
+        if unknown:
+            LOGGER.error("No GPIO line %s on this node, events not started", unknown)
+            return 1
+
+        selected = [lines[name] for name in profile.events.gpios]
+        cn_lines = [gpio["line"] for gpio in selected if gpio["source"] == "control_node"]
+        gateway_lines = [gpio for gpio in selected if gpio["source"] == "gateway"]
+
+        ret_val = 0
+        if cn_lines:
+            ret = self.control_node.config_gpio_events(cn_lines)
+            ret_val += ret
+            if ret == 0:
+                self.cn_gpio_events = cn_lines
+        if gateway_lines:
+            self.gateway_gpio_events = GpioEvents(
+                gateway_lines,
+                self.exp_files.get(config.JSONL_PREFIX + "event"),
+                socket_addr,
+            )
+            ret = self.gateway_gpio_events.start()
+            ret_val += ret
+            if ret:
+                self.gateway_gpio_events = None
+        return ret_val
+
+    def _stop_gpio_events(self):
+        """Stop the GPIO events"""
+        ret_val = 0
+        if self.cn_gpio_events:
+            ret_val += self.control_node.config_gpio_events([])
+            self.cn_gpio_events = []
+        if self.gateway_gpio_events is not None:
+            ret_val += self.gateway_gpio_events.stop()
+            self.gateway_gpio_events = None
+        return ret_val
+
     @staticmethod
-    def create_user_exp_files(node_id, user, exp_id):
-        """Create user experiment files with 0666 permissions"""
+    def create_user_exp_files(node_id, user, exp_id, outputs=Profile.DEFAULT_OUTPUTS):
+        """Create user experiment files with 0666 permissions
+
+        The log file, the OML files with the 'oml' output, the JSON lines
+        files ('jsonl_<stream>' keys) with the 'jsonl' output.
+        """
 
         exp_dir = config.EXP_FILES_DIR.format(user=user, exp_id=exp_id)
         exp_files = {}
 
         for name, exp_file in config.EXP_FILES.items():
+            if name != "log" and "oml" not in outputs:
+                continue
             file_path = os.path.join(exp_dir, exp_file.format(node_id=node_id))
             exp_files[name] = config.create_user_file(file_path)
+
+        if "jsonl" in outputs:
+            for stream, exp_file in config.JSONL_FILES.items():
+                file_path = os.path.join(exp_dir, exp_file.format(node_id=node_id))
+                exp_files[config.JSONL_PREFIX + stream] = config.create_user_file(file_path)
 
         return exp_files
 

@@ -1,0 +1,5 @@
+{
+    "profilename": "outputs_streaming_defaults",
+    "power": "dc",
+    "outputs": ["streaming"]
+}

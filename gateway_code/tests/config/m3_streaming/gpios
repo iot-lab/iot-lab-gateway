@@ -1,0 +1,6 @@
+[
+    {"name": "gpio1", "source": "control_node", "line": 1},
+    {"name": "gpio2", "source": "control_node", "line": 2},
+    {"name": "invalid_source", "source": "elsewhere", "line": 3},
+    {"source": "gateway", "line": "GPIO17"}
+]

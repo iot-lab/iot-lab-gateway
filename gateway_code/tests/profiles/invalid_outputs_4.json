@@ -1,0 +1,5 @@
+{
+    "profilename": "invalid_events",
+    "power": "dc",
+    "events": {"gpios": []}
+}

@@ -43,6 +43,7 @@ class TestCnIotlab(unittest.TestCase):
         ).start()
         self.cn_node.cn_serial = cn_serial_class.return_value
         self.cn_node.cn_serial.oml_xml_config.return_value = "oml_cfg_test"
+        self.cn_node.cn_serial.json_paths.return_value = {}
         self.cn_node.cn_serial.start.return_value = 0
         self.cn_node.cn_serial.stop.return_value = 0
 
@@ -85,10 +86,33 @@ class TestCnIotlab(unittest.TestCase):
         self.cn_node.cn_serial.oml_xml_config.assert_called_once()
         self.cn_node.cn_serial.oml_xml_config.assert_called_with("test", "123", None)
         self.cn_node.cn_serial.start.assert_called_once()
-        self.cn_node.cn_serial.start.assert_called_with("oml_cfg_test")
+        self.cn_node.cn_serial.start.assert_called_with("oml_cfg_test", {}, None, 0)
         self.cn_node.protocol.start_stop.assert_called_once()
         self.cn_node.protocol.start_stop.assert_called_with("start", "dc")
         assert self.cn_node.open_node_state == "start"
+
+    def test_start_streaming(self):
+        """Start with JSON lines files and streaming."""
+        exp_files = {"log": "/tmp/log", "jsonl_radio": "/tmp/radio.jsonl"}
+        self.cn_node.cn_serial.json_paths.return_value = {"radio": "/tmp/radio.jsonl"}
+        assert self.cn_node.start("123", exp_files, "127.0.0.1:5170", 100) == 0
+        self.cn_node.cn_serial.json_paths.assert_called_with(exp_files)
+        self.cn_node.cn_serial.start.assert_called_with(
+            "oml_cfg_test", {"radio": "/tmp/radio.jsonl"}, "127.0.0.1:5170", 100
+        )
+
+    def test_config_gpio_events(self):
+        """GPIO events configuration."""
+        self.cn_node.protocol.config_gpio.return_value = 0
+        assert self.cn_node.config_gpio_events([1, 2]) == 0
+        self.cn_node.protocol.config_gpio.assert_called_with([1, 2])
+        assert self.cn_node.config_gpio_events([]) == 0
+        self.cn_node.protocol.config_gpio.assert_called_with([])
+
+        # only lines 1 and 2
+        self.cn_node.protocol.config_gpio.reset_mock()
+        assert self.cn_node.config_gpio_events([3]) == 1
+        self.cn_node.protocol.config_gpio.assert_not_called()
 
     def test_setup(self):
         """Test setup of iotlab control node."""

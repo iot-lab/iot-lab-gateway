@@ -31,6 +31,10 @@ and methods to convert it to config commands
 class Profile:
     """Experiment monitoring Profile"""
 
+    # Measures outputs: OML files, JSON lines files, streaming
+    OUTPUTS = ("oml", "jsonl", "streaming")
+    DEFAULT_OUTPUTS = ("oml",)
+
     def __init__(
         self,
         open_node_type,
@@ -38,6 +42,9 @@ class Profile:
         power,
         consumption=None,
         radio=None,
+        outputs=None,
+        streaming=None,
+        events=None,
         **_kwargs,
     ):  # pylint:disable=unused-argument,R0917
         self.profilename = profilename
@@ -45,6 +52,9 @@ class Profile:
 
         self.consumption = None
         self.radio = None
+        self.outputs = self._outputs(outputs)
+        self.streaming = None
+        self.events = None
 
         _current = None
         try:
@@ -56,9 +66,27 @@ class Profile:
             if radio is not None:
                 _current = "radio"
                 self.radio = Radio(**radio)
+            # add streaming, default configuration when streaming is an output
+            if streaming is not None or "streaming" in self.outputs:
+                _current = "streaming"
+                self.streaming = Streaming(**(streaming or {}))
+            # add events
+            if events is not None:
+                _current = "events"
+                self.events = Events(**events)
 
         except TypeError as err:
             raise ValueError(f"Error in {_current} arguments {err}")
+
+    @classmethod
+    def _outputs(cls, outputs):
+        """Validated outputs list, the default outputs if None"""
+        if outputs is None:
+            return list(cls.DEFAULT_OUTPUTS)
+        assert isinstance(outputs, list), "Outputs"
+        for output in outputs:
+            assert output in cls.OUTPUTS, f"Output {output}"
+        return list(dict.fromkeys(outputs))
 
     @classmethod
     def from_dict(cls, open_node_type, profile_dict):
@@ -110,6 +138,44 @@ class Consumption:
         self.power = power
         self.voltage = voltage
         self.current = current
+
+
+class Streaming:
+    """Streaming configuration
+
+    :param period: streamed consumption downsampling period in ms, 0 for none
+    :param streams: streamed measures, all of them by default
+    """
+
+    STREAMS = ("consumption", "radio", "event")
+    # Full rate consumption can't be stored by the database (ms timestamps)
+    DEFAULT_PERIOD = 100
+    MAX_PERIOD = 3600 * 1000
+
+    def __init__(self, period=DEFAULT_PERIOD, streams=None):
+        period = int(period)
+        assert 0 <= period <= self.MAX_PERIOD, "Period"
+        if streams is None:
+            streams = list(self.STREAMS)
+        assert isinstance(streams, list) and streams, "Streams"
+        for stream in streams:
+            assert stream in self.STREAMS, f"Stream {stream}"
+
+        self.period = period
+        self.streams = list(dict.fromkeys(streams))
+
+
+class Events:
+    """GPIO events configuration
+
+    :param gpios: GPIO lines names, as in the node configuration (conf/gpios)
+    """
+
+    def __init__(self, gpios):
+        assert isinstance(gpios, list) and gpios, "Gpios"
+        for gpio in gpios:
+            assert isinstance(gpio, str) and gpio, "Gpio"
+        self.gpios = list(dict.fromkeys(gpios))
 
 
 class Radio:

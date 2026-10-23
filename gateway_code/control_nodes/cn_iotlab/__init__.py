@@ -46,6 +46,8 @@ class ControlNodeIotlab(ControlNodeBase):
     OPENOCD_CFG_FILE = static_path("iot-lab.cfg")
     OPENOCD_OPTS = (static_path("iot-lab-cn.cfg"),)
     FW_CONTROL_NODE = static_path("control_node.elf")
+    # GPIO lines between control node and open node with events
+    GPIO_EVENTS_LINES = (1, 2)
     FEATURES = [
         "leds",
         "open_node_power",
@@ -71,13 +73,14 @@ class ControlNodeIotlab(ControlNodeBase):
         return self.openocd
 
     @logger_call("Control node : Starting of control node serial interface")
-    def start(self, exp_id, exp_files=None):
+    def start(self, exp_id, exp_files=None, socket_addr=None, stream_period_ms=0):
         """Start ControlNode serial interface"""
         ret_val = 0
         ret_val += self.reset()
 
         oml_cfg = self.cn_serial.oml_xml_config(self.node_id, exp_id, exp_files)
-        ret_val += self.cn_serial.start(oml_cfg)
+        json_paths = self.cn_serial.json_paths(exp_files)
+        ret_val += self.cn_serial.start(oml_cfg, json_paths, socket_addr, stream_period_ms)
         ret_val += self.open_start("dc")
         return ret_val
 
@@ -151,6 +154,14 @@ class ControlNodeIotlab(ControlNodeBase):
         ret_val += self.protocol.config_consumption(self.profile.consumption)
         ret_val += self.protocol.config_radio(self.profile.radio)
         return ret_val
+
+    @logger_call("Control node : GPIO events configuration")
+    def config_gpio_events(self, gpios):
+        """Configure the events of the GPIO lines (1, 2), empty to stop"""
+        if any(line not in self.GPIO_EVENTS_LINES for line in gpios):
+            LOGGER.error("Invalid control node GPIO lines: %r", gpios)
+            return 1
+        return self.protocol.config_gpio(gpios)
 
     @logger_call("Control node : start power of open node")
     def open_start(self, power=None):

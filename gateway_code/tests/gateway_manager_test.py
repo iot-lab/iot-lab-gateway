@@ -106,3 +106,140 @@ class TestGatewayManager(unittest.TestCase):
         self.assertFalse(os.path.exists("test_file"))
         self.assertTrue(os.path.exists("test_file_2"))
         os.unlink("test_file_2")
+
+
+class TestGatewayManagerOutputs(unittest.TestCase):
+    """Measures outputs, streaming and GPIO events"""
+
+    def setUp(self):
+        read_config = mock.patch(utils.READ_CONFIG, utils.read_config_mock("m3"))
+        read_config.start()
+        self.addCleanup(read_config.stop)
+        self.g_m = gateway_manager.GatewayManager()
+        self.g_m.exp_id = 123
+        self.g_m.user = "user"
+        self.profile = mock.Mock()
+        self.profile.outputs = ["oml", "streaming"]
+        self.profile.streaming.streams = ["consumption", "event"]
+        self.profile.streaming.period = 100
+        self.profile.events = None
+
+    @mock.patch("gateway_code.config.EXP_FILES_DIR", "./iotlab/")
+    def test_create_user_exp_files_outputs(self):
+        self.g_m._create_user_exp_folders("user", 123)
+        try:
+            exp_files = self.g_m.create_user_exp_files("m3-1", "user", 123, ["jsonl"])
+            self.assertEqual(
+                {"log", "jsonl_consumption", "jsonl_radio", "jsonl_event", "jsonl_sniffer"},
+                set(exp_files),
+            )
+            self.assertTrue(exp_files["jsonl_radio"].endswith("radio/m3-1.jsonl"))
+
+            exp_files = self.g_m.create_user_exp_files("m3-1", "user", 123, [])
+            self.assertEqual({"log"}, set(exp_files))
+
+            exp_files = self.g_m.create_user_exp_files("m3-1", "user", 123)
+            self.assertEqual({"log", "consumption", "radio", "event", "sniffer"}, set(exp_files))
+        finally:
+            self.g_m._destroy_user_exp_folders("user", 123)
+
+    @mock.patch("gateway_code.gateway_manager.FluentBit")
+    def test_start_streaming(self, fluent_bit_class):
+        fluent_bit = fluent_bit_class.return_value
+        fluent_bit.start.return_value = 0
+        fluent_bit.stop.return_value = 0
+        fluent_bit.socket_addr = "127.0.0.1:5170"
+        self.g_m.board_cfg.streaming_url = "https://ingest:8443"
+        self.g_m.board_cfg.site = "grenoble"
+
+        ret = self.g_m._start_streaming(self.profile, "token")
+        self.assertEqual(("127.0.0.1:5170", 100), ret)
+        fluent_bit_class.assert_called_with(
+            "https://ingest:8443",
+            "token",
+            123,
+            {
+                "site": "grenoble",
+                "node": self.g_m.board_cfg.node_id,
+                "archi": "m3",
+                "exp_id": 123,
+                "user": "user",
+            },
+            ["consumption", "event"],
+        )
+
+        self.assertEqual(0, self.g_m._stop_streaming())
+        fluent_bit.stop.assert_called_once()
+        self.assertIsNone(self.g_m.fluent_bit)
+        self.assertEqual(0, self.g_m._stop_streaming())
+
+    @mock.patch("gateway_code.gateway_manager.FluentBit")
+    def test_start_streaming_disabled(self, fluent_bit_class):
+        self.g_m.board_cfg.streaming_url = "https://ingest:8443"
+        # no profile, no streaming output
+        self.assertEqual((None, 0), self.g_m._start_streaming(None, "token"))
+        self.profile.outputs = ["oml"]
+        self.assertEqual((None, 0), self.g_m._start_streaming(self.profile, "token"))
+        self.profile.outputs = ["streaming"]
+        # no token
+        self.assertEqual((None, 0), self.g_m._start_streaming(self.profile, None))
+        # no streaming on the node
+        self.g_m.board_cfg.streaming_url = None
+        self.assertEqual((None, 0), self.g_m._start_streaming(self.profile, "token"))
+        fluent_bit_class.assert_not_called()
+
+        # start error
+        self.g_m.board_cfg.streaming_url = "https://ingest:8443"
+        fluent_bit_class.return_value.start.return_value = 1
+        self.assertEqual((None, 0), self.g_m._start_streaming(self.profile, "token"))
+        self.assertIsNone(self.g_m.fluent_bit)
+
+    @mock.patch("gateway_code.gateway_manager.GpioEvents")
+    def test_gpio_events(self, gpio_events_class):
+        gpio_events_class.return_value.start.return_value = 0
+        gpio_events_class.return_value.stop.return_value = 0
+        self.g_m.control_node.config_gpio_events = mock.Mock(return_value=0)
+        self.g_m.board_cfg.gpios = [
+            {"name": "gpio1", "source": "control_node", "line": 1},
+            {"name": "gpio2", "source": "control_node", "line": 2},
+            {"name": "trigger", "source": "gateway", "line": "GPIO17"},
+        ]
+        self.g_m.exp_files = {"jsonl_event": "/tmp/event.jsonl"}
+
+        # no events
+        self.assertEqual(0, self.g_m._start_gpio_events(self.profile, None))
+        self.g_m.control_node.config_gpio_events.assert_not_called()
+
+        self.profile.events = mock.Mock(gpios=["gpio2", "trigger"])
+        self.assertEqual(0, self.g_m._start_gpio_events(self.profile, "127.0.0.1:5170"))
+        self.g_m.control_node.config_gpio_events.assert_called_with([2])
+        gpio_events_class.assert_called_with(
+            [{"name": "trigger", "source": "gateway", "line": "GPIO17"}],
+            "/tmp/event.jsonl",
+            "127.0.0.1:5170",
+        )
+
+        self.assertEqual(0, self.g_m._stop_gpio_events())
+        self.g_m.control_node.config_gpio_events.assert_called_with([])
+        gpio_events_class.return_value.stop.assert_called_once()
+        self.assertEqual(0, self.g_m._stop_gpio_events())
+
+    @mock.patch("gateway_code.gateway_manager.GpioEvents")
+    def test_gpio_events_errors(self, gpio_events_class):
+        self.g_m.control_node.config_gpio_events = mock.Mock(return_value=1)
+        self.g_m.board_cfg.gpios = [
+            {"name": "gpio1", "source": "control_node", "line": 1},
+            {"name": "trigger", "source": "gateway", "line": 17},
+        ]
+        # unknown line
+        self.profile.events = mock.Mock(gpios=["gpio3"])
+        self.assertEqual(1, self.g_m._start_gpio_events(self.profile, None))
+        self.g_m.control_node.config_gpio_events.assert_not_called()
+
+        # control node and gateway errors: nothing to stop
+        gpio_events_class.return_value.start.return_value = 1
+        self.profile.events = mock.Mock(gpios=["gpio1", "trigger"])
+        self.assertEqual(2, self.g_m._start_gpio_events(self.profile, None))
+        self.assertEqual([], self.g_m.cn_gpio_events)
+        self.assertIsNone(self.g_m.gateway_gpio_events)
+        self.assertEqual(0, self.g_m._stop_gpio_events())

@@ -32,13 +32,15 @@ import threading
 from subprocess import PIPE
 from tempfile import NamedTemporaryFile
 
-from gateway_code import common
+from gateway_code import common, config
 from gateway_code.utils import subprocess_timeout
 
 LOGGER = logging.getLogger("gateway_code")
 
 
 CONTROL_NODE_SERIAL_INTERFACE = "control_node_serial_interface"
+
+OML_STREAMS = ("consumption", "radio", "event", "sniffer")
 
 
 OML_XML = """
@@ -78,14 +80,19 @@ class ControlNodeSerial:  # pylint:disable=too-many-instance-attributes
         # cleanup in case of error
         atexit.register(self.stop)
 
-    def start(self, oml_xml_config=None):
+    def start(self, oml_xml_config=None, json_paths=None, socket_addr=None, stream_period_ms=0):
         """Start control node interface.
 
         Run `control node serial program` and handle its answers.
+
+        :param oml_xml_config: OML configuration, None for no OML files
+        :param json_paths: JSON lines file of each stream, dict
+        :param socket_addr: streaming socket "host:port", None for none
+        :param stream_period_ms: streamed consumption downsampling period
         """
         common.empty_queue(self._wait_ready)
 
-        args = self._cn_interface_args(oml_xml_config)
+        args = self._cn_interface_args(oml_xml_config, json_paths, socket_addr, stream_period_ms)
         self.process = subprocess_timeout.Popen(args, stderr=PIPE, stdin=PIPE)
 
         self.reader_thread = threading.Thread(target=self._reader)
@@ -94,7 +101,9 @@ class ControlNodeSerial:  # pylint:disable=too-many-instance-attributes
         ret = self._wait_ready.get()
         return ret
 
-    def _cn_interface_args(self, oml_xml_config=None):
+    def _cn_interface_args(
+        self, oml_xml_config=None, json_paths=None, socket_addr=None, stream_period_ms=0
+    ):
         """Arguments for control_node_serial_interface"""
         args = [CONTROL_NODE_SERIAL_INTERFACE, "-t", self.tty]
 
@@ -102,6 +111,16 @@ class ControlNodeSerial:  # pylint:disable=too-many-instance-attributes
         self._oml_cfg_file = self._oml_config_file(oml_xml_config)
         if self._oml_cfg_file is not None:
             args += ["-c", self._oml_cfg_file.name]
+
+        # JSON lines files
+        for stream, path in sorted((json_paths or {}).items()):
+            args += ["-j", f"{stream}={path}"]
+
+        # Streaming
+        if socket_addr is not None:
+            args += ["-s", socket_addr]
+            if stream_period_ms:
+                args += ["-p", str(stream_period_ms)]
 
         # Debug mode
         if self.measures_debug is not None:
@@ -126,11 +145,21 @@ class ControlNodeSerial:  # pylint:disable=too-many-instance-attributes
 
     @staticmethod
     def oml_xml_config(node_id, exp_id, exp_files_dict=None):
-        """Generate the oml xml configuration"""
-        if not exp_files_dict:
+        """Generate the oml xml configuration, None without the OML files"""
+        if not exp_files_dict or not all(key in exp_files_dict for key in OML_STREAMS):
             return None
-        cfg = OML_XML.format(node_id=node_id, exp_id=exp_id, **exp_files_dict)
+        oml_files = {key: exp_files_dict[key] for key in OML_STREAMS}
+        cfg = OML_XML.format(node_id=node_id, exp_id=exp_id, **oml_files)
         return cfg.strip()
+
+    @staticmethod
+    def json_paths(exp_files_dict=None):
+        """JSON lines files of the streams in the experiment files"""
+        return {
+            key[len(config.JSONL_PREFIX) :]: path
+            for key, path in (exp_files_dict or {}).items()
+            if key.startswith(config.JSONL_PREFIX)
+        }
 
     def stop(self):
         """Stop control node interface.

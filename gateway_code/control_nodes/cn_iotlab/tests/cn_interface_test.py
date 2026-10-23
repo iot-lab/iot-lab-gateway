@@ -175,6 +175,23 @@ class TestControlNodeSerial(unittest.TestCase):
         self.assertNotIn("-c", args)
         self.assertIn("-d", args)
 
+    def test__cn_interface_args_json_and_streaming(self):
+        json_paths = {"radio": "/tmp/r.jsonl", "consumption": "/tmp/c.jsonl"}
+        args = self.cn._cn_interface_args(None, json_paths, "127.0.0.1:5170", 100)
+        self.assertNotIn("-c", args)
+        # sorted by stream
+        self.assertEqual(
+            ["-j", "consumption=/tmp/c.jsonl", "-j", "radio=/tmp/r.jsonl"],
+            args[3:7],
+        )
+        self.assertEqual(["-s", "127.0.0.1:5170", "-p", "100"], args[7:11])
+
+        # no downsampling
+        args = self.cn._cn_interface_args(None, None, "127.0.0.1:5170", 0)
+        self.assertIn("-s", args)
+        self.assertNotIn("-p", args)
+        self.assertNotIn("-j", args)
+
     # _config_oml coverage tests
 
     def test_empty_config_oml(self):
@@ -208,6 +225,23 @@ class TestControlNodeSerial(unittest.TestCase):
         self.assertIsNone(oml_xml_cfg)
         oml_xml_cfg = self.cn.oml_xml_config("m3-1", "1234", {})
         self.assertIsNone(oml_xml_cfg)
+
+        # No OML output: only the log or JSON lines files
+        exp_files = {"log": "/tmp/log", "jsonl_radio": "/tmp/radio.jsonl"}
+        self.assertIsNone(self.cn.oml_xml_config("m3-1", "1234", exp_files))
+
+    def test_json_paths(self):
+        exp_files = {
+            "consumption": "/tmp/consumption.oml",
+            "jsonl_consumption": "/tmp/consumption.jsonl",
+            "jsonl_event": "/tmp/event.jsonl",
+            "log": "/tmp/log",
+        }
+        self.assertEqual(
+            {"consumption": "/tmp/consumption.jsonl", "event": "/tmp/event.jsonl"},
+            self.cn.json_paths(exp_files),
+        )
+        self.assertEqual({}, self.cn.json_paths(None))
 
 
 class TestHandleAnswer(unittest.TestCase):

@@ -46,7 +46,9 @@ class ControlNodeNo(ControlNodeBase):
         return None
 
     @logger_call("Control node : Start")
-    def start(self, exp_id, exp_files=None):  # pylint:disable=unused-argument
+    def start(
+        self, exp_id, exp_files=None, socket_addr=None, stream_period_ms=0
+    ):  # pylint:disable=unused-argument
         """Start ControlNode serial interface"""
         return 0
 
