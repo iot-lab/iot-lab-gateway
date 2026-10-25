@@ -41,7 +41,10 @@ GATEWAY_CONFIG_PATH = os.environ.get("IOTLAB_GATEWAY_CFG_DIR", "/var/local/confi
 GATEWAY_CONFIG_PATH = os.path.abspath(GATEWAY_CONFIG_PATH)
 
 IOTLAB_USERS = os.environ.get("IOTLAB_USERS_DIR", "/iotlab/users")
-EXP_FILES_DIR = os.path.join(IOTLAB_USERS, "{user}/.iot-lab/{exp_id}/")
+# Experiment data directory of the users: ~/.iot-lab, a link to the real
+# directory ~/.senslab (home_users_sync of iot-lab-install)
+USER_DATA_DIR = ".iot-lab"
+USER_DATA_REAL_DIR = ".senslab"
 EXP_FILES = {
     "consumption": "consumption/{node_id}.oml",
     "radio": "radio/{node_id}.oml",
@@ -60,10 +63,43 @@ JSONL_FILES = {
 }
 
 
+def exp_files_dir(user, exp_id):
+    """Directory of the files of an experiment, with a trailing slash.
+
+    The users own their home: a link there could point the files of the
+    gateway anywhere. The gateways mount IOTLAB_USERS with nosymfollow (no
+    link followed by any process); the only link resolved, here, is
+    ~/.iot-lab to the real directory .senslab. ~/.iot-lab can also be a
+    real directory.
+
+    >>> exp_files_dir("../root", 1)
+    Traceback (most recent call last):
+    ...
+    ValueError: invalid user or experiment: '../root' 1
+    """
+    if "/" in str(user) or str(user) in ("", ".", "..") or "/" in str(exp_id):
+        raise ValueError(f"invalid user or experiment: {user!r} {exp_id!r}")
+    home = os.path.join(IOTLAB_USERS, user)
+    data_dir = os.path.join(home, USER_DATA_DIR)
+    if os.path.islink(data_dir):
+        target = os.readlink(data_dir)
+        if target != USER_DATA_REAL_DIR:
+            raise ValueError(f"{data_dir} links to {target!r}, not {USER_DATA_REAL_DIR}")
+        data_dir = os.path.join(home, USER_DATA_REAL_DIR)
+    return os.path.join(data_dir, str(exp_id), "")
+
+
 def create_user_file(file_path, mode="w"):
-    """Creat a file that can be read and modified by user"""
-    open(file_path, mode).close()
-    os.chmod(file_path, STAT_0666)
+    """Creat a file that can be read and modified by user, not through a
+    link (the users can replace it by one)"""
+    flags = os.O_WRONLY | os.O_CREAT | os.O_NOFOLLOW
+    if "a" not in mode:
+        flags |= os.O_TRUNC
+    file_d = os.open(file_path, flags, STAT_0666)
+    try:
+        os.fchmod(file_d, STAT_0666)
+    finally:
+        os.close(file_d)
     return file_path
 
 

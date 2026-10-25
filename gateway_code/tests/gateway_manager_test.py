@@ -69,7 +69,7 @@ class TestGatewayManager(unittest.TestCase):
     # Measures folder and files management  #
     # # # # # # # # # # # # # # # # # # # # #
 
-    @mock.patch("gateway_code.config.EXP_FILES_DIR", "./iotlab/")
+    @mock.patch("gateway_code.config.IOTLAB_USERS", "./iotlab/")
     def test_create_and_del_user_exp_files(self):
         """Create files and clean them"""
         g_m = gateway_manager.GatewayManager()
@@ -80,7 +80,7 @@ class TestGatewayManager(unittest.TestCase):
         g_m._destroy_user_exp_folders("user", 123)
         g_m._destroy_user_exp_folders("user", 123)
 
-    @mock.patch("gateway_code.config.EXP_FILES_DIR", "./iotlab/")
+    @mock.patch("gateway_code.config.IOTLAB_USERS", "./iotlab/")
     def test__create_user_exp_files_fail(self):
         """Create user_exp files fail"""
         g_m = gateway_manager.GatewayManager()
