@@ -506,7 +506,7 @@ class GatewayManager:  # pylint:disable=too-many-instance-attributes
         files ('jsonl_<stream>' keys) with the 'jsonl' output.
         """
 
-        exp_dir = config.EXP_FILES_DIR.format(user=user, exp_id=exp_id)
+        exp_dir = config.exp_files_dir(user, exp_id)
         exp_files = {}
 
         for name, exp_file in config.EXP_FILES.items():
@@ -537,7 +537,7 @@ class GatewayManager:  # pylint:disable=too-many-instance-attributes
         On turtelbots nodes, the folders can't be created by exp handler
         Also useful for integration tests
         """
-        exp_files_dir = config.EXP_FILES_DIR.format(user=user, exp_id=exp_id)
+        exp_files_dir = config.exp_files_dir(user, exp_id)
         for file_dir in config.EXP_FILES:
             try:
                 os.makedirs(exp_files_dir + file_dir)
@@ -550,7 +550,7 @@ class GatewayManager:  # pylint:disable=too-many-instance-attributes
 
         Used in integration tests.
         Implemented here after the '_create' method for completeness"""
-        exp_files_dir = config.EXP_FILES_DIR.format(user=user, exp_id=exp_id)
+        exp_files_dir = config.exp_files_dir(user, exp_id)
         try:
             shutil.rmtree(exp_files_dir)
         except OSError:

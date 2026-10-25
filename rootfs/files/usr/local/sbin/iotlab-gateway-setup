@@ -16,3 +16,10 @@ mkdir -p "$USERS_DIR"
 if ! mountpoint -q "$USERS_DIR"; then
     mount -t nfs -o "$NFS_OPTIONS" "nfsserver:/iotlab/users" "$USERS_DIR"
 fi
+# No symbolic link followed in the homes of the users, by any process of
+# the gateway: a link of a user could point the experiment files (written
+# by the gateway server and control_node_serial, as root) anywhere on the
+# gateway or in the home of another user. The ~/.iot-lab link is resolved
+# by the gateway code (config.exp_files_dir). On the per mount point
+# flags (bind remount): no NFS mount option needed.
+mount -o bind,remount,nosymfollow "$USERS_DIR"

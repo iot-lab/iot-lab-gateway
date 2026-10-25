@@ -28,6 +28,8 @@
 # pylint: disable=no-member
 
 import os
+import shutil
+import tempfile
 import unittest
 
 import mock
@@ -111,3 +113,57 @@ class TestConfig(unittest.TestCase):
         self.assertTrue(os.path.exists(file_path))  # not empty, still here
 
         self._rmfile(file_path)
+
+
+class TestExpFilesDir(unittest.TestCase):
+    """Experiment directory in the home of a user, links of the user"""
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.home = os.path.join(self.tmp, "jdoe")
+        os.makedirs(os.path.join(self.home, ".senslab", "42", "consumption"))
+        patcher = mock.patch("gateway_code.config.IOTLAB_USERS", self.tmp)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        self.addCleanup(shutil.rmtree, self.tmp)
+
+    def test_link_of_the_cron(self):
+        os.symlink(".senslab", os.path.join(self.home, ".iot-lab"))
+        self.assertEqual(
+            os.path.join(self.home, ".senslab", "42", ""),
+            config.exp_files_dir("jdoe", 42),
+        )
+
+    def test_real_directory(self):
+        os.makedirs(os.path.join(self.home, ".iot-lab"))
+        self.assertEqual(
+            os.path.join(self.home, ".iot-lab", "42", ""),
+            config.exp_files_dir("jdoe", 42),
+        )
+
+    def test_link_elsewhere(self):
+        os.symlink("/etc", os.path.join(self.home, ".iot-lab"))
+        self.assertRaises(ValueError, config.exp_files_dir, "jdoe", 42)
+
+    def test_invalid_names(self):
+        for user, exp_id in (("..", 42), ("a/b", 42), ("jdoe", "../1")):
+            self.assertRaises(ValueError, config.exp_files_dir, user, exp_id)
+
+    def test_file_link_not_followed(self):
+        """A file replaced by a link: not written through"""
+        target = os.path.join(self.tmp, "target")
+        with open(target, "w") as target_file:
+            target_file.write("keep")
+        link = os.path.join(self.home, ".senslab", "42", "consumption", "m3-1.oml")
+        os.symlink(target, link)
+        self.assertRaises(OSError, config.create_user_file, link)
+        with open(target) as target_file:
+            self.assertEqual("keep", target_file.read())
+
+    def test_create_user_file_truncates(self):
+        path = os.path.join(self.home, ".senslab", "42", "consumption", "m3-1.oml")
+        with open(path, "w") as old:
+            old.write("old data")
+        config.create_user_file(path)
+        self.assertEqual(0, os.path.getsize(path))
+        self.assertEqual(0o666, os.stat(path).st_mode & 0o777)
