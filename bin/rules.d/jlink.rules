@@ -9,3 +9,10 @@ SUBSYSTEM=="usb", ATTRS{idVendor}=="1366", ATTRS{idProduct}=="1025", MODE="0664"
 # is the first one
 SUBSYSTEM=="tty", ATTRS{idVendor}=="1366", ATTRS{idProduct}=="1069", ENV{ID_USB_INTERFACE_NUM}=="00", SUBSYSTEMS=="usb", SYMLINK+="iotlab/ttyON_JLINK"
 SUBSYSTEM=="usb", ATTRS{idVendor}=="1366", ATTRS{idProduct}=="1069", MODE="0664", GROUP="dialout"
+
+# J-Link OB (nRF5340 DK, PID 1061): two virtual COM ports, the open node
+# console is the first one (P1.00/P1.01, the RIOT and NuttX default). The
+# second one (USB interface 2) is P0.20/P0.22, the Zephyr application core
+# default
+SUBSYSTEM=="tty", ATTRS{idVendor}=="1366", ATTRS{idProduct}=="1061", ENV{ID_USB_INTERFACE_NUM}=="00", SUBSYSTEMS=="usb", SYMLINK+="iotlab/ttyON_JLINK"
+SUBSYSTEM=="usb", ATTRS{idVendor}=="1366", ATTRS{idProduct}=="1061", MODE="0664", GROUP="dialout"
