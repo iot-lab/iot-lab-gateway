@@ -165,7 +165,7 @@ class TestGatewayManagerOutputs(unittest.TestCase):
                 "exp_id": 123,
                 "user": "user",
             },
-            ["consumption", "event"],
+            self.profile.streaming,
         )
 
         self.assertEqual(0, self.g_m._stop_streaming())

@@ -31,6 +31,7 @@ import subprocess
 import mock
 import pytest
 
+from gateway_code.profile import Streaming
 from gateway_code.utils import fluent_bit
 from gateway_code.utils.fluent_bit import FluentBit
 
@@ -38,7 +39,10 @@ LABELS = {"site": "grenoble", "node": "m3-1", "archi": "m3", "exp_id": 123, "use
 
 
 def new_fluent_bit(url="https://ingest.iot-lab.info:8443/prefix/", streams=None):
-    return FluentBit(url, "secret-token", 123, LABELS, streams or ["consumption", "event"])
+    streaming = Streaming(
+        streams=streams or ["consumption", "event"], destinations=["iotlab", "mylab"]
+    )
+    return FluentBit(url, "secret-token", 123, LABELS, streaming)
 
 
 def test_config():
@@ -59,7 +63,11 @@ def test_config():
     # ingest proxy
     assert "Host                      ingest.iot-lab.info" in config
     assert "Port                      8443" in config
-    assert "URI                       /prefix/insert/123/influx/write" in config
+    # the proxy forwards to the destinations of the profile
+    assert (
+        "URI                       /prefix/insert/123/influx/write?destinations=iotlab,mylab"
+        in config
+    )
     assert "HTTP_Token                secret-token" in config
     assert "tls                       on" in config
     assert "tls.verify                on" in config
@@ -68,7 +76,7 @@ def test_config():
 def test_config_urls():
     config = new_fluent_bit("http://ingest").config("p", "b")
     assert "Port                      80\n" in config
-    assert "URI                       /insert/123/influx/write" in config
+    assert "URI                       /insert/123/influx/write?destinations=" in config
     assert "tls                       off" in config
 
     config = new_fluent_bit("https://ingest").config("p", "b")

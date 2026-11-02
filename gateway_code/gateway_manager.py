@@ -420,7 +420,7 @@ class GatewayManager:  # pylint:disable=too-many-instance-attributes
             token,
             self.exp_id,
             labels,
-            profile.streaming.streams,
+            profile.streaming,
         )
         if self.fluent_bit.start():
             LOGGER.error("Streaming start failed, measures not streamed")

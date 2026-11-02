@@ -146,6 +146,7 @@ class TestsOutputsProfile(unittest.TestCase):
         self.assertEqual(["oml", "jsonl", "streaming"], ret.outputs)
         self.assertEqual(500, ret.streaming.period)
         self.assertEqual(["consumption", "event"], ret.streaming.streams)
+        self.assertEqual(["iotlab", "mylab"], ret.streaming.destinations)
         self.assertEqual(["gpio1", "gpio2"], ret.events.gpios)
 
         # streaming defaults
@@ -153,6 +154,7 @@ class TestsOutputsProfile(unittest.TestCase):
         self.assertEqual(["streaming"], ret.outputs)
         self.assertEqual(100, ret.streaming.period)
         self.assertEqual(["consumption", "radio", "event"], ret.streaming.streams)
+        self.assertEqual(["iotlab"], ret.streaming.destinations)
 
     def test_no_outputs(self):
         ret = Profile.from_dict(NodeM3, {"profilename": "p", "power": "dc", "outputs": []})
@@ -164,6 +166,6 @@ class TestsOutputsProfile(unittest.TestCase):
             for _json in os.listdir(PROFILES_DIR)
             if re.match("invalid_outputs", _json)
         ]
-        self.assertEqual(4, len(files))
+        self.assertEqual(6, len(files))
         for profile_file in files:
             self.assertRaises(ValueError, Profile.from_dict, NodeM3, profile_dict(profile_file))
