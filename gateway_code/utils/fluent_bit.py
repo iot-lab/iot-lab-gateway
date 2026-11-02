@@ -62,7 +62,8 @@ class FluentBit(ExternalProcess):  # pylint:disable=too-many-instance-attributes
     :param token: experiment token
     :param exp_id: experiment id
     :param labels: labels added to each measure, dict
-    :param streams: streamed measures ("consumption", "radio", "event")
+    :param streaming: streaming configuration of the profile: the streamed
+                      measures, the destinations passed to the ingest proxy
     """
 
     NAME = "fluent_bit"
@@ -137,12 +138,14 @@ class FluentBit(ExternalProcess):  # pylint:disable=too-many-instance-attributes
     Time_Keep                 off
 """
 
-    def __init__(self, url, token, exp_id, labels, streams):
+    def __init__(self, url, token, exp_id, labels, streaming):
         self.url = url
         self.token = token
         self.exp_id = exp_id
         self.labels = labels
-        self.streams = streams
+        self.streams = streaming.streams
+        # names checked by the profile: letters, digits, "_", "-"
+        self.destinations = streaming.destinations
         self.config_dir = None
         self.buffer_dir = None
         self.process_cmd = None
@@ -190,7 +193,10 @@ class FluentBit(ExternalProcess):  # pylint:disable=too-many-instance-attributes
             labels=labels,
             host=url.hostname,
             port=port,
-            uri=f"{prefix}/insert/{self.exp_id}/influx/write",
+            uri=(
+                f"{prefix}/insert/{self.exp_id}/influx/write"
+                f"?destinations={','.join(self.destinations)}"
+            ),
             token=self.token,
             tag_keys=tag_keys,
             tls="on" if tls else "off",

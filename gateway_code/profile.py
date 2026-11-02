@@ -27,6 +27,8 @@ and methods to convert it to config commands
 
 # pylint:disable=too-many-arguments,too-few-public-methods
 
+import re
+
 
 class Profile:
     """Experiment monitoring Profile"""
@@ -145,14 +147,19 @@ class Streaming:
 
     :param period: streamed consumption downsampling period in ms, 0 for none
     :param streams: streamed measures, all of them by default
+    :param destinations: names of the destinations of the user, the ingest
+                         proxy forwards the measures there; iotlab (the
+                         hosted database) by default
     """
 
     STREAMS = ("consumption", "radio", "event")
     # Full rate consumption can't be stored by the database (ms timestamps)
     DEFAULT_PERIOD = 100
     MAX_PERIOD = 3600 * 1000
+    DEFAULT_DESTINATIONS = ("iotlab",)
+    DESTINATION_PATTERN = r"^[0-9A-Za-z_-]{1,32}$"
 
-    def __init__(self, period=DEFAULT_PERIOD, streams=None):
+    def __init__(self, period=DEFAULT_PERIOD, streams=None, destinations=None):
         period = int(period)
         assert 0 <= period <= self.MAX_PERIOD, "Period"
         if streams is None:
@@ -160,9 +167,17 @@ class Streaming:
         assert isinstance(streams, list) and streams, "Streams"
         for stream in streams:
             assert stream in self.STREAMS, f"Stream {stream}"
+        if destinations is None:
+            destinations = list(self.DEFAULT_DESTINATIONS)
+        assert isinstance(destinations, list) and destinations, "Destinations"
+        for destination in destinations:
+            assert isinstance(destination, str) and re.match(
+                self.DESTINATION_PATTERN, destination
+            ), f"Destination {destination}"
 
         self.period = period
         self.streams = list(dict.fromkeys(streams))
+        self.destinations = list(dict.fromkeys(destinations))
 
 
 class Events:

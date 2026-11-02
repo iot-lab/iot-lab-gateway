@@ -1,0 +1,6 @@
+{
+    "profilename": "invalid_streaming_destination",
+    "power": "dc",
+    "outputs": ["streaming"],
+    "streaming": {"destinations": ["iotlab", "my lab&x=1"]}
+}

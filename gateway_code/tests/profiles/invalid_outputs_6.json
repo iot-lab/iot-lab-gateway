@@ -1,0 +1,6 @@
+{
+    "profilename": "invalid_streaming_no_destination",
+    "power": "dc",
+    "outputs": ["streaming"],
+    "streaming": {"destinations": []}
+}
