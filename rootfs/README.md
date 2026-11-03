@@ -17,7 +17,7 @@ RAM overlay on top of it. Deployment is documented in iot-lab-install
 
 ```
 iot-lab-linux-base           (iot-lab-open-linux) netbooted node system,
- |                            kernels and boot files, IoT-LAB tools
+ |                            kernels and boot files, openocd
  `-- iot-lab-gateway-rootfs  (this repository) gateway server and services
 ```
 
@@ -35,9 +35,11 @@ image provides:
 - the kernels and boot files of every gateway type in `/boot/iotlab/<type>`
   (A8 kernels from iot-lab-yocto, Raspberry Pi kernels from the Raspberry Pi
   archive), copied to the site TFTP server by iot-lab-install
-- the IoT-LAB tools (openocd, oml2, control_node_serial, edbg, ykushcmd,
-  mjpg-streamer...) and the label `org.iot-lab.linux-base.version`, inherited
-  by the gateway image
+- openocd, the gateway code (iotlab_flash, serial_redirection, also used by
+  the open A8) and the label `org.iot-lab.linux-base.version`, inherited by
+  the gateway image. Since 1.0.3, no gateway only tool: they are built here
+  (`tools` stage: oml2, control_node_serial, ftdi-utils, edbg, ykushcmd,
+  mjpg-streamer, cc2538-bsl, pycom-utils)
 
 This repository adds (`rootfs` target of the `Dockerfile`, files in
 `rootfs/files`):
@@ -119,9 +121,9 @@ Variables:
 
 The same `Dockerfile` builds the images to run the gateway code in a
 container (`DOCKER.md`, `DEVELOPER.md`), for the platform of the build
-machine. They don't use the base image: the `tools` stage builds the
-IoT-LAB tools (same pinned revisions as iot-lab-open-linux), the `gateway`
-stage installs them with the gateway code.
+machine. They don't use the base image: the `openocd` stage builds openocd
+(same pinned revisions as iot-lab-open-linux), the `tools` stage the
+gateway tools, the `gateway` stage installs them with the gateway code.
 
 | Target | Image | Make target |
 |---|---|---|
