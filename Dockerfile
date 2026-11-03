@@ -52,31 +52,16 @@ ARG LINUX_BASE_IMAGE=fitiotlab/iot-lab-linux-base:latest
 FROM scratch AS jlink
 
 #
-# tools: tools used by the gateway code and not packaged in Debian, built
-# from pinned revisions and installed under /out. The stage runs on the
-# platform of the build machine and cross-compiles for the target platform
-# (native build when they are the same, e.g. the dev image on amd64): no
-# compilation under emulation for the ARM images.
+# toolchain: build machine environment of the tools not packaged in
+# Debian, built from pinned revisions and installed under /out (openocd and
+# tools stages). These stages run on the platform of the build machine and
+# cross-compile for the target platform (native build when they are the
+# same, e.g. the dev image on amd64): no compilation under emulation for the
+# ARM images.
 #
-FROM --platform=$BUILDPLATFORM debian:${DEBIAN_RELEASE} AS tools
+FROM --platform=$BUILDPLATFORM debian:${DEBIAN_RELEASE} AS toolchain
 
 ARG TARGETARCH
-
-# openocd main revision, nRF54L support
-ARG OPENOCD_REV=5088db4c9154ca833c6d558381074b33672e127a
-# openocd for the m3, a8-m3 and control nodes only
-ARG OPENOCD_LEGACY_REV=7c88e76a76588fa0e3ab645adfc46e8baff6a3e4
-# libjaylink >= 0.5.0 knows the USB PIDs of recent J-Link OB firmwares
-# (0x1025 nRF52840-DK, 0x1069 nRF54L15-DK)
-ARG LIBJAYLINK_REV=0.5.0
-ARG OML_REV=f3bffca8ca721678bcb61a716765ae4f4cae3fd7
-ARG CONTROL_NODE_SERIAL_REV=3eee15a5d48d3e1536e42bd074ad351de6a5334d
-ARG FTDI_UTILS_REV=1.1.0
-ARG EDBG_REV=80c50d03aac831f87f513a5d5455df1286bcb540
-ARG YKUSH_REV=30d490423782a1d5379d1691a2539fad6ff6046d
-ARG MJPG_STREAMER_REV=8cc9d22c1e79905d529a248ccf05bbf0625e0bf3
-ARG CC2538_BSL_REV=c6100a7794c7b530923145c03e37412013a4551e
-ARG PYCOM_UTILS_REV=80aacc4b36df5d59d783c987fca77d83b12f7bf2
 
 # Toolchain of the target: /etc/cross.env, sourced by the build steps
 RUN case "$TARGETARCH" in \
@@ -144,9 +129,22 @@ RUN printf '%s\n' \
         > /usr/local/bin/git_checkout && \
     chmod 755 /usr/local/bin/git_checkout
 
+#
 # openocd: /usr/local/bin/openocd (main revision) for the open nodes and
 # /opt/openocd-legacy for the m3, a8-m3 and control nodes, the paths used
-# by the gateway code
+# by the gateway code. In the dev and tests images only: the rootfs gets
+# them from iot-lab-linux-base (same revisions, iot-lab-open-linux).
+#
+FROM toolchain AS openocd
+
+# openocd main revision, nRF54L support
+ARG OPENOCD_REV=5088db4c9154ca833c6d558381074b33672e127a
+# openocd for the m3, a8-m3 and control nodes only
+ARG OPENOCD_LEGACY_REV=7c88e76a76588fa0e3ab645adfc46e8baff6a3e4
+# libjaylink >= 0.5.0 knows the USB PIDs of recent J-Link OB firmwares
+# (0x1025 nRF52840-DK, 0x1069 nRF54L15-DK)
+ARG LIBJAYLINK_REV=0.5.0
+
 RUN . /etc/cross.env && \
     git_checkout https://github.com/openocd-org/openocd.git ${OPENOCD_REV} openocd && \
     cd openocd && ./bootstrap with-submodules && \
@@ -164,6 +162,23 @@ RUN . /etc/cross.env && \
         --enable-ftdi --enable-cmsis-dap --enable-hidapi-libusb --enable-jlink && \
     make -j"$(nproc)" && make DESTDIR=/out install
 
+#
+# tools: the tools of the gateways only, not in iot-lab-linux-base (dev,
+# tests and rootfs images)
+#
+FROM toolchain AS tools
+
+ARG OML_REV=f3bffca8ca721678bcb61a716765ae4f4cae3fd7
+# JSON lines outputs, streaming socket and GPIO events (same revision as
+# iot-lab-linux-base up to 1.0.2)
+ARG CONTROL_NODE_SERIAL_REV=153d78d81fa1257800a4452f91441c38a52c3b97
+ARG FTDI_UTILS_REV=1.1.0
+ARG EDBG_REV=80c50d03aac831f87f513a5d5455df1286bcb540
+ARG YKUSH_REV=30d490423782a1d5379d1691a2539fad6ff6046d
+ARG MJPG_STREAMER_REV=8cc9d22c1e79905d529a248ccf05bbf0625e0bf3
+ARG CC2538_BSL_REV=c6100a7794c7b530923145c03e37412013a4551e
+ARG PYCOM_UTILS_REV=80aacc4b36df5d59d783c987fca77d83b12f7bf2
+
 # oml2, needed by control_node_serial, installed in /usr/local of /out
 RUN . /etc/cross.env && \
     git_checkout https://github.com/iot-lab/oml.git ${OML_REV} oml && \
@@ -175,12 +190,9 @@ RUN . /etc/cross.env && \
 
 # Built against the oml2 of /out, oml2-scaffold (ruby script) generates its
 # OML header. Its Makefile appends to CFLAGS and LDFLAGS: given in the
-# environment. The patch (same as iot-lab-yocto) fixes the printf format of
-# 64-bit time_t on 32-bit targets (armhf), an error with -Werror.
-COPY patches/control_node_serial/ /src/patches/control_node_serial/
+# environment.
 RUN . /etc/cross.env && \
     git_checkout https://github.com/iot-lab/control_node_serial.git ${CONTROL_NODE_SERIAL_REV} control_node_serial && \
-    git -C control_node_serial apply /src/patches/control_node_serial/*.patch && \
     PATH="/out/usr/local/bin:$PATH" \
     CFLAGS="$CFLAGS -I/out/usr/local/include" \
     LDFLAGS="-L/out/usr/local/lib -Wl,-rpath-link,/out/usr/local/lib" \
@@ -270,6 +282,7 @@ RUN apt-get update && \
         && \
     rm -rf /var/lib/apt/lists/*
 
+COPY --from=openocd /out/ /
 COPY --from=tools /out/ /
 COPY --from=jlink / /usr/local/share/JLink/
 RUN ldconfig
@@ -292,23 +305,32 @@ RUN usermod -a -G dialout,plugdev www-data && \
 # rootfs: root filesystem of the gateways (rootfs/README.md), the gateway
 # server on top of iot-lab-linux-base. The base image has the system of a
 # netbooted node (overlay /sbin/init, iotlab-boot-setup), the kernels and
-# boot files of every gateway type and the IoT-LAB tools; the gateway code
-# of this checkout replaces its pinned one.
+# boot files of every gateway type, openocd and the gateway code (1.0.3 and
+# later: no gateway only tool); the tools stage adds control_node_serial
+# and the other gateway tools, the gateway code of this checkout replaces
+# its pinned one.
 #
 FROM ${LINUX_BASE_IMAGE} AS rootfs
 
-# Gateway server dependencies not in the base image
+# Gateway server dependencies not in the base image, runtime of the tools
+# stage
 RUN apt-get update && \
     apt-get install -y --no-install-recommends \
         avarice \
         curl \
+        libjpeg62-turbo \
+        libpopt0 \
+        libsqlite3-0 \
+        libxml2 \
         mosquitto \
         rtl-sdr \
         uhubctl \
         && \
     rm -rf /var/lib/apt/lists/*
 
+COPY --from=tools /out/ /
 COPY --from=jlink / /usr/local/share/JLink/
+RUN ldconfig
 
 COPY . /tmp/gateway
 RUN pip install --no-cache-dir --no-deps --force-reinstall --break-system-packages /tmp/gateway && \
