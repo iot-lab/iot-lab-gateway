@@ -92,9 +92,11 @@ RUN . /etc/cross.env && \
     apt-get install -y --no-install-recommends \
         autoconf \
         automake \
+        bison \
         build-essential \
         ca-certificates \
         cmake \
+        flex \
         git \
         gnulib \
         libtool \
@@ -109,6 +111,7 @@ RUN . /etc/cross.env && \
         libjpeg-dev:$DEB_HOST_ARCH \
         libpopt-dev:$DEB_HOST_ARCH \
         libsqlite3-dev:$DEB_HOST_ARCH \
+        libssl-dev:$DEB_HOST_ARCH \
         libudev-dev:$DEB_HOST_ARCH \
         libusb-1.0-0-dev:$DEB_HOST_ARCH \
         libxml2-dev:$DEB_HOST_ARCH \
@@ -172,6 +175,7 @@ ARG OML_REV=f3bffca8ca721678bcb61a716765ae4f4cae3fd7
 # JSON lines outputs, streaming socket and GPIO events (same revision as
 # iot-lab-linux-base up to 1.0.2)
 ARG CONTROL_NODE_SERIAL_REV=153d78d81fa1257800a4452f91441c38a52c3b97
+ARG FLUENT_BIT_REV=v5.1.3
 ARG FTDI_UTILS_REV=1.1.0
 ARG EDBG_REV=80c50d03aac831f87f513a5d5455df1286bcb540
 ARG YKUSH_REV=30d490423782a1d5379d1691a2539fad6ff6046d
@@ -232,6 +236,24 @@ RUN . /etc/cross.env && \
     make -C mjpg-streamer/build -j"$(nproc)" && \
     make -C mjpg-streamer/build DESTDIR=/out install
 
+# Fluent Bit, streaming of the measures: /usr/local/bin/fluent-bit, plugins
+# not used by the gateway disabled (no LuaJIT, WASM, Kafka, jemalloc, YAML)
+RUN . /etc/cross.env && \
+    git_checkout https://github.com/fluent/fluent-bit.git ${FLUENT_BIT_REV} fluent-bit && \
+    cmake -S fluent-bit -B fluent-bit/build \
+        -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr/local \
+        -DCMAKE_C_COMPILER="$CC" -DCMAKE_CXX_COMPILER="$CXX" \
+        -DCMAKE_LIBRARY_ARCHITECTURE="$HOST" $CMAKE_CROSS \
+        -DCMAKE_POLICY_VERSION_MINIMUM=3.5 \
+        -DFLB_RELEASE=On -DFLB_EXAMPLES=Off -DFLB_SHARED_LIB=Off \
+        -DFLB_LUAJIT=Off -DFLB_WASM=Off -DFLB_JEMALLOC=Off \
+        -DFLB_CONFIG_YAML=Off -DFLB_KAFKA=Off -DFLB_IN_KAFKA=Off -DFLB_OUT_KAFKA=Off \
+        -DFLB_IN_SYSTEMD=Off -DFLB_OUT_PGSQL=Off \
+        -DFLB_PREFER_SYSTEM_LIBS=Off && \
+    make -C fluent-bit/build -j"$(nproc)" && \
+    install -D -m 755 -s --strip-program="$HOST-strip" \
+        fluent-bit/build/bin/fluent-bit /out/usr/local/bin/fluent-bit
+
 RUN git_checkout https://github.com/JelmerT/cc2538-bsl.git ${CC2538_BSL_REV} cc2538-bsl && \
     install -D -m 755 cc2538-bsl/cc2538-bsl.py /out/usr/bin/cc2538-bsl.py
 
@@ -262,6 +284,7 @@ RUN apt-get update && \
         libjpeg62-turbo \
         libpopt0 \
         libsqlite3-0 \
+        libssl3t64 \
         libudev1 \
         libusb-1.0-0 \
         libxml2 \
@@ -270,6 +293,7 @@ RUN apt-get update && \
         python3 \
         python3-bottle \
         python3-intelhex \
+        python3-libgpiod \
         python3-paste \
         python3-pip \
         python3-pyelftools \
@@ -323,6 +347,7 @@ RUN apt-get update && \
         libsqlite3-0 \
         libxml2 \
         mosquitto \
+        python3-libgpiod \
         rtl-sdr \
         uhubctl \
         && \
