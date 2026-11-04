@@ -79,6 +79,8 @@ class FluentBit(ExternalProcess):  # pylint:disable=too-many-instance-attributes
     # start: wait for the input socket
     LISTEN_TIMEOUT_S = 10
 
+    # net.dns.resolver LEGACY: getaddrinfo. The default resolver (c-ares)
+    # fails on the gateways, /etc/resolv.conf is a link to /proc/net/pnp
     CONFIG = """\
 [SERVICE]
     Flush                     1
@@ -126,6 +128,7 @@ class FluentBit(ExternalProcess):  # pylint:disable=too-many-instance-attributes
     tls                       {tls}
     tls.verify                {tls}
     Retry_Limit               no_limits
+    net.dns.resolver          LEGACY
     storage.total_limit_size  {buffer_size}
 """
 

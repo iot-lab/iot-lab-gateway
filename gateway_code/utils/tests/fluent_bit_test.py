@@ -71,6 +71,8 @@ def test_config():
     assert "HTTP_Token                secret-token" in config
     assert "tls                       on" in config
     assert "tls.verify                on" in config
+    # the system resolver: /etc/resolv.conf is a link to /proc/net/pnp
+    assert "net.dns.resolver          LEGACY" in config
 
 
 def test_config_urls():
