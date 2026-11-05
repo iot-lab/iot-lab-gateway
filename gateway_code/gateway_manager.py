@@ -283,6 +283,7 @@ class GatewayManager:  # pylint:disable=too-many-instance-attributes
             ret = 1
         else:
             ret = self.control_node.configure_profile(profile)
+            ret += self._update_gpio_events(profile)
 
         if ret != 0:  # pragma: no cover
             LOGGER.error("Update experiment profile failed")
@@ -482,6 +483,19 @@ class GatewayManager:  # pylint:disable=too-many-instance-attributes
         if self.gateway_gpio_events is not None:
             ret_val += self.gateway_gpio_events.stop()
             self.gateway_gpio_events = None
+        return ret_val
+
+    def _update_gpio_events(self, profile):
+        """GPIO events of the updated profile in place of the current ones
+
+        The outputs stay those of the start of the experiment: the events go
+        to the files and streaming started with it.
+        """
+        if not self.experiment_is_running:
+            return 0
+        socket_addr = self.fluent_bit.socket_addr if self.fluent_bit is not None else None
+        ret_val = self._stop_gpio_events()
+        ret_val += self._start_gpio_events(profile, socket_addr)
         return ret_val
 
     @staticmethod
