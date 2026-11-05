@@ -151,6 +151,7 @@ class TestGatewayManagerOutputs(unittest.TestCase):
         fluent_bit.socket_addr = "127.0.0.1:5170"
         self.g_m.board_cfg.streaming_url = "https://ingest:8443"
         self.g_m.board_cfg.site = "grenoble"
+        self.g_m.board_cfg.node_id = "m3_1"
 
         ret = self.g_m._start_streaming(self.profile, "token")
         self.assertEqual(("127.0.0.1:5170", 100), ret)
@@ -160,7 +161,7 @@ class TestGatewayManagerOutputs(unittest.TestCase):
             123,
             {
                 "site": "grenoble",
-                "node": self.g_m.board_cfg.node_id,
+                "node": "m3-1",
                 "archi": "m3",
                 "exp_id": 123,
                 "user": "user",

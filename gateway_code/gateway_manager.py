@@ -410,7 +410,8 @@ class GatewayManager:  # pylint:disable=too-many-instance-attributes
 
         labels = {
             "site": self.board_cfg.site or "",
-            "node": self.board_cfg.node_id,
+            # the name of the node for the users, m3-1 (node_id: m3_1)
+            "node": self.board_cfg.node_id.replace("_", "-"),
             "archi": self.open_node.TYPE,
             "exp_id": self.exp_id,
             "user": self.user,
