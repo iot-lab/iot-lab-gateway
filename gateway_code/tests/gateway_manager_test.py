@@ -225,6 +225,56 @@ class TestGatewayManagerOutputs(unittest.TestCase):
         gpio_events_class.return_value.stop.assert_called_once()
         self.assertEqual(0, self.g_m._stop_gpio_events())
 
+    def test_update_gpio_events(self):
+        self.g_m.control_node.config_gpio_events = mock.Mock(return_value=0)
+        self.g_m.board_cfg.gpios = [
+            {"name": "gpio1", "source": "control_node", "line": 1},
+            {"name": "gpio2", "source": "control_node", "line": 2},
+        ]
+        self.profile.events = mock.Mock(gpios=["gpio1"])
+
+        # no experiment: nothing started
+        self.g_m.experiment_is_running = False
+        self.assertEqual(0, self.g_m._update_gpio_events(self.profile))
+        self.g_m.control_node.config_gpio_events.assert_not_called()
+
+        self.g_m.experiment_is_running = True
+        self.assertEqual(0, self.g_m._update_gpio_events(self.profile))
+        self.g_m.control_node.config_gpio_events.assert_called_once_with([1])
+
+        # other lines: the current ones are stopped first
+        self.g_m.control_node.config_gpio_events.reset_mock()
+        self.profile.events = mock.Mock(gpios=["gpio2"])
+        self.assertEqual(0, self.g_m._update_gpio_events(self.profile))
+        self.assertEqual(
+            [mock.call([]), mock.call([2])],
+            self.g_m.control_node.config_gpio_events.call_args_list,
+        )
+        self.assertEqual([2], self.g_m.cn_gpio_events)
+
+        # profile without events: stopped
+        self.g_m.control_node.config_gpio_events.reset_mock()
+        self.profile.events = None
+        self.assertEqual(0, self.g_m._update_gpio_events(self.profile))
+        self.g_m.control_node.config_gpio_events.assert_called_once_with([])
+        self.assertEqual([], self.g_m.cn_gpio_events)
+
+    @mock.patch("gateway_code.gateway_manager.GpioEvents")
+    def test_update_gpio_events_streaming(self, gpio_events_class):
+        gpio_events_class.return_value.start.return_value = 0
+        self.g_m.experiment_is_running = True
+        self.g_m.exp_files = {"jsonl_event": "/tmp/event.jsonl"}
+        self.g_m.fluent_bit = mock.Mock(socket_addr="127.0.0.1:5170")
+        self.g_m.board_cfg.gpios = [{"name": "trigger", "source": "gateway", "line": "GPIO17"}]
+        self.profile.events = mock.Mock(gpios=["trigger"])
+
+        self.assertEqual(0, self.g_m._update_gpio_events(self.profile))
+        gpio_events_class.assert_called_with(
+            [{"name": "trigger", "source": "gateway", "line": "GPIO17"}],
+            "/tmp/event.jsonl",
+            "127.0.0.1:5170",
+        )
+
     @mock.patch("gateway_code.gateway_manager.GpioEvents")
     def test_gpio_events_errors(self, gpio_events_class):
         self.g_m.control_node.config_gpio_events = mock.Mock(return_value=1)
