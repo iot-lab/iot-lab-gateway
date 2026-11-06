@@ -16,10 +16,10 @@ DOCKER_IMAGE_TEST ?= $(DOCKER_IMAGE)-tests
 	    setup-cfg-dir
 
 build-docker-image:
-	docker build --target dev -t $(DOCKER_IMAGE) .
+	docker build $(JLINK_CONTEXT) --target dev -t $(DOCKER_IMAGE) .
 
 build-docker-image-test:
-	docker build --target tests -t $(DOCKER_IMAGE_TEST) .
+	docker build $(JLINK_CONTEXT) --target tests -t $(DOCKER_IMAGE_TEST) .
 
 # Gateway root filesystem images (see rootfs/README.md)
 ROOTFS_IMAGE ?= fitiotlab/iot-lab-gateway-rootfs
@@ -29,12 +29,15 @@ ROOTFS_PLATFORMS ?= linux/arm/v7,linux/arm64
 # and tools of the netbooted nodes
 LINUX_BASE_IMAGE ?= fitiotlab/iot-lab-linux-base
 LINUX_BASE_TAG ?= latest
-# Extracted Segger J-Link software (not redistributable)
+# Extracted Segger J-Link software of the target architecture, for the local
+# images only: it is not redistributable, the published images don't have it
+# (iot-lab-install adds it on the sites)
 JLINK_DIR ?=
+JLINK_CONTEXT = $(if $(JLINK_DIR),--build-context jlink=$(JLINK_DIR))
 
 ROOTFS_BUILD = docker buildx build --target rootfs \
 	--build-arg LINUX_BASE_IMAGE=$(LINUX_BASE_IMAGE):$(LINUX_BASE_TAG) \
-	$(if $(JLINK_DIR),--build-context jlink=$(JLINK_DIR)) \
+	$(JLINK_CONTEXT) \
 	-t $(ROOTFS_IMAGE):$(ROOTFS_TAG)
 
 # buildx builder of the multi-platform build: the docker driver of the
@@ -57,6 +60,7 @@ rootfs-builder:
 
 # Build all platforms and push the multi-platform image to the registry
 rootfs-push: rootfs-builder
+	$(if $(JLINK_DIR),$(error JLINK_DIR is for local images: the J-Link software must not be published))
 	$(ROOTFS_BUILD) --builder $(ROOTFS_BUILDER) --platform $(ROOTFS_PLATFORMS) --push .
 
 setup-udev-rules:
