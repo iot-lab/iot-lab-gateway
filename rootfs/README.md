@@ -114,8 +114,11 @@ Variables:
 * `ROOTFS_PLATFORMS`: platforms of `rootfs-push`,
   `linux/arm/v7,linux/arm64` by default
 * `JLINK_DIR`: extracted Segger J-Link software for the target architecture,
-  installed in `/usr/local/share/JLink`. It is not redistributable, so it is
-  not downloaded by the build.
+  installed in `/usr/local/share/JLink`, for local images only
+  (`rootfs-image-armhf`, `rootfs-image-arm64`, `build-docker-image`,
+  `build-docker-image-test`). It is not redistributable: it is not downloaded
+  by the build and `rootfs-push` refuses it. On the sites, iot-lab-install adds
+  it to the deployed images (`gateway_rootfs_jlink_dirs`).
 
 ## Development and tests images
 
