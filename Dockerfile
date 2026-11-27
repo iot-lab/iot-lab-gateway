@@ -172,9 +172,9 @@ RUN . /etc/cross.env && \
 FROM toolchain AS tools
 
 ARG OML_REV=f3bffca8ca721678bcb61a716765ae4f4cae3fd7
-# JSON lines outputs, streaming socket and GPIO events (same revision as
-# iot-lab-linux-base up to 1.0.2)
-ARG CONTROL_NODE_SERIAL_REV=153d78d81fa1257800a4452f91441c38a52c3b97
+# control_node_serial 1.0.0: JSON lines outputs, streaming socket, GPIO
+# events (control node line n named gpio<n-1>), sniffer one client at a time
+ARG CONTROL_NODE_SERIAL_REV=38b0ffd9321a8952d4bbf191a37bf0722f98b814
 ARG FLUENT_BIT_REV=v5.1.3
 ARG FTDI_UTILS_REV=1.1.0
 ARG EDBG_REV=80c50d03aac831f87f513a5d5455df1286bcb540
