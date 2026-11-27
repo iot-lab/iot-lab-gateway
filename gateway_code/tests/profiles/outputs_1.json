@@ -4,5 +4,5 @@
     "consumption": {"period": 140, "average": 1, "power": true},
     "outputs": ["oml", "jsonl", "streaming"],
     "streaming": {"period": 500, "streams": ["consumption", "event"], "destinations": ["iotlab", "mylab"]},
-    "events": {"gpios": ["gpio1", "gpio2"]}
+    "events": {"gpios": ["gpio0", "gpio1"]}
 }

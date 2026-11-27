@@ -131,7 +131,7 @@ def read_config_raw(key, default=IOError):
 def read_gpios():
     """GPIO lines of the node (conf/gpios, JSON list), empty if none.
 
-    Each line: {"name": "gpio1", "source": "control_node"|"gateway",
+    Each line: {"name": "gpio0", "source": "control_node"|"gateway",
     "line": <CN GPIO number or gpiochip line name>}
     """
     try:

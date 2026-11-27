@@ -201,8 +201,8 @@ class TestGatewayManagerOutputs(unittest.TestCase):
         gpio_events_class.return_value.stop.return_value = 0
         self.g_m.control_node.config_gpio_events = mock.Mock(return_value=0)
         self.g_m.board_cfg.gpios = [
-            {"name": "gpio1", "source": "control_node", "line": 1},
-            {"name": "gpio2", "source": "control_node", "line": 2},
+            {"name": "gpio0", "source": "control_node", "line": 1},
+            {"name": "gpio1", "source": "control_node", "line": 2},
             {"name": "trigger", "source": "gateway", "line": "GPIO17"},
         ]
         self.g_m.exp_files = {"jsonl_event": "/tmp/event.jsonl"}
@@ -211,7 +211,7 @@ class TestGatewayManagerOutputs(unittest.TestCase):
         self.assertEqual(0, self.g_m._start_gpio_events(self.profile, None))
         self.g_m.control_node.config_gpio_events.assert_not_called()
 
-        self.profile.events = mock.Mock(gpios=["gpio2", "trigger"])
+        self.profile.events = mock.Mock(gpios=["gpio1", "trigger"])
         self.assertEqual(0, self.g_m._start_gpio_events(self.profile, "127.0.0.1:5170"))
         self.g_m.control_node.config_gpio_events.assert_called_with([2])
         gpio_events_class.assert_called_with(
@@ -228,10 +228,10 @@ class TestGatewayManagerOutputs(unittest.TestCase):
     def test_update_gpio_events(self):
         self.g_m.control_node.config_gpio_events = mock.Mock(return_value=0)
         self.g_m.board_cfg.gpios = [
-            {"name": "gpio1", "source": "control_node", "line": 1},
-            {"name": "gpio2", "source": "control_node", "line": 2},
+            {"name": "gpio0", "source": "control_node", "line": 1},
+            {"name": "gpio1", "source": "control_node", "line": 2},
         ]
-        self.profile.events = mock.Mock(gpios=["gpio1"])
+        self.profile.events = mock.Mock(gpios=["gpio0"])
 
         # no experiment: nothing started
         self.g_m.experiment_is_running = False
@@ -244,7 +244,7 @@ class TestGatewayManagerOutputs(unittest.TestCase):
 
         # other lines: the current ones are stopped first
         self.g_m.control_node.config_gpio_events.reset_mock()
-        self.profile.events = mock.Mock(gpios=["gpio2"])
+        self.profile.events = mock.Mock(gpios=["gpio1"])
         self.assertEqual(0, self.g_m._update_gpio_events(self.profile))
         self.assertEqual(
             [mock.call([]), mock.call([2])],
@@ -279,7 +279,7 @@ class TestGatewayManagerOutputs(unittest.TestCase):
     def test_gpio_events_errors(self, gpio_events_class):
         self.g_m.control_node.config_gpio_events = mock.Mock(return_value=1)
         self.g_m.board_cfg.gpios = [
-            {"name": "gpio1", "source": "control_node", "line": 1},
+            {"name": "gpio0", "source": "control_node", "line": 1},
             {"name": "trigger", "source": "gateway", "line": 17},
         ]
         # unknown line
@@ -289,7 +289,7 @@ class TestGatewayManagerOutputs(unittest.TestCase):
 
         # control node and gateway errors: nothing to stop
         gpio_events_class.return_value.start.return_value = 1
-        self.profile.events = mock.Mock(gpios=["gpio1", "trigger"])
+        self.profile.events = mock.Mock(gpios=["gpio0", "trigger"])
         self.assertEqual(2, self.g_m._start_gpio_events(self.profile, None))
         self.assertEqual([], self.g_m.cn_gpio_events)
         self.assertIsNone(self.g_m.gateway_gpio_events)

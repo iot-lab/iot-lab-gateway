@@ -147,7 +147,7 @@ class TestsOutputsProfile(unittest.TestCase):
         self.assertEqual(500, ret.streaming.period)
         self.assertEqual(["consumption", "event"], ret.streaming.streams)
         self.assertEqual(["iotlab", "mylab"], ret.streaming.destinations)
-        self.assertEqual(["gpio1", "gpio2"], ret.events.gpios)
+        self.assertEqual(["gpio0", "gpio1"], ret.events.gpios)
 
         # streaming defaults
         ret = Profile.from_dict(NodeM3, profile_dict(PROFILES_DIR + "outputs_2.json"))
