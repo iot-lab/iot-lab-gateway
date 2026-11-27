@@ -70,8 +70,8 @@ class TestConfig(unittest.TestCase):
             # invalid lines are ignored
             self.assertEqual(
                 [
-                    {"name": "gpio1", "source": "control_node", "line": 1},
-                    {"name": "gpio2", "source": "control_node", "line": 2},
+                    {"name": "gpio0", "source": "control_node", "line": 1},
+                    {"name": "gpio1", "source": "control_node", "line": 2},
                 ],
                 config.read_gpios(),
             )
