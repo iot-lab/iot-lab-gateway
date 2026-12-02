@@ -41,6 +41,15 @@ from gateway_code.utils.serial_redirection import SerialRedirection
 LOGGER = logging.getLogger("gateway_code")
 
 
+def _is_elf(path):
+    """Whether the file at `path` is an ELF file (its magic number)"""
+    try:
+        with open(path, "rb") as firmware:
+            return firmware.read(4) == b"\x7fELF"
+    except OSError:
+        return False
+
+
 class NodeEsp32C6C1(NodeBinBase):
     """Open node ESP32-C6C1 implementation."""
 
@@ -48,6 +57,9 @@ class NodeEsp32C6C1(NodeBinBase):
     TTY = "/dev/iotlab/ttyON_ESP32C6C1"
     # the ESP32-C6 is a RISC-V core (the ESP32 and LoPy4 are Xtensa)
     ELF_TARGET = ("ELFCLASS32", "EM_RISCV")
+    # flashed with binary images only, at the experiment start too: the
+    # gateway skips its ELF target check, do_flash refuses ELF files
+    BINARY_FIRMWARE_ONLY = True
     BAUDRATE = 115200
     FW_IDLE = static_path("esp32-c6c1_idle.bin")
     FW_AUTOTEST = static_path("esp32-c6c1_autotest.bin")
@@ -118,17 +130,17 @@ class NodeEsp32C6C1(NodeBinBase):
         """
 
         ret_val = 0
-        if firmware_path is None:
-            binary = True
-        elif not binary:
+        if firmware_path is not None and _is_elf(firmware_path):
             # esptool write_flash expects a flash image: an ELF alone has no
             # bootloader and partition table, it would not boot
             LOGGER.error(
                 "ELF firmwares are not supported on ESP32-C6C1: "
                 "flash a binary image (bootloader, partition table "
-                "and application merged) with the binary option"
+                "and application merged)"
             )
             return 1
+        # anything else is a binary image, with or without the binary option
+        binary = True
         firmware_path = firmware_path or self.FW_IDLE
         LOGGER.info("Flash firmware on ESP32-C6C1: %s", firmware_path)
         # First stop serial redirection, flash hangup if an

@@ -294,3 +294,28 @@ class TestGatewayManagerOutputs(unittest.TestCase):
         self.assertEqual([], self.g_m.cn_gpio_events)
         self.assertIsNone(self.g_m.gateway_gpio_events)
         self.assertEqual(0, self.g_m._stop_gpio_events())
+
+
+class _ElfNode:  # pylint:disable=too-few-public-methods
+    """Node flashed with ELF files of its target"""
+
+    ELF_TARGET = ("ELFCLASS32", "EM_ARM")
+
+
+class _BinaryOnlyNode(_ElfNode):  # pylint:disable=too-few-public-methods
+    """Node flashed with binary images only"""
+
+    BINARY_FIRMWARE_ONLY = True
+
+
+@mock.patch("gateway_code.utils.elftarget.is_compatible_with_node")
+def test_firmware_target_ok(is_compatible):
+    """The ELF target is checked except for binaries and binary only nodes."""
+    check = gateway_manager.GatewayManager._firmware_target_ok  # pylint:disable=protected-access
+    is_compatible.return_value = False
+    assert not check("fw.elf", _ElfNode)
+    is_compatible.assert_called_once_with("fw.elf", _ElfNode)
+    is_compatible.reset_mock()
+    assert check("fw.bin", _ElfNode, binary=True)
+    assert check("fw.bin", _BinaryOnlyNode)
+    is_compatible.assert_not_called()
