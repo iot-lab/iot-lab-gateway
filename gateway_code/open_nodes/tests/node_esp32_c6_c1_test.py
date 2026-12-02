@@ -27,15 +27,19 @@ from gateway_code.open_nodes.node_esp32_c6_c1 import NodeEsp32C6C1
 
 
 def test_node_esp32_c6_c1_elf_target():
-    """The ESP32-C6 is a RISC-V core."""
+    """The ESP32-C6 is a RISC-V core, flashed with binary images only."""
     assert NodeEsp32C6C1.ELF_TARGET == ("ELFCLASS32", "EM_RISCV")
+    assert NodeEsp32C6C1.BINARY_FIRMWARE_ONLY
 
 
 @patch("gateway_code.utils.esp.Esp.flash")
-def test_node_esp32_c6_c1_flash_elf_refused(esp_flash):
-    """An ELF firmware is refused, esptool is not called."""
+def test_node_esp32_c6_c1_flash_elf_refused(esp_flash, tmp_path):
+    """An ELF firmware is refused, binary option or not."""
+    elf = tmp_path / "firmware.elf"
+    elf.write_bytes(b"\x7fELF\x01\x01\x01" + bytes(9))
     node = NodeEsp32C6C1()
-    assert node.do_flash("firmware.elf", binary=False, redirect=False) == 1
+    assert node.do_flash(str(elf), binary=False, redirect=False) == 1
+    assert node.do_flash(str(elf), binary=True, redirect=False) == 1
     esp_flash.assert_not_called()
 
 
@@ -43,12 +47,17 @@ def test_node_esp32_c6_c1_flash_elf_refused(esp_flash):
 @patch("gateway_code.common.wait_no_tty")
 @patch("time.sleep")
 @patch("gateway_code.utils.esp.Esp.flash")
-def test_node_esp32_c6_c1_flash_binary(esp_flash, _sleep, _no_tty, wait_tty):
-    """A binary firmware, and the idle firmware, are flashed with esptool."""
+def test_node_esp32_c6_c1_flash_binary(esp_flash, _sleep, _no_tty, wait_tty, tmp_path):
+    """A binary image is flashed as such, binary option or not (experiment
+    start), and so is the idle firmware."""
     esp_flash.return_value = 0
     wait_tty.return_value = 0
+    image = tmp_path / "firmware.bin"
+    image.write_bytes(b"\xe9\x03\x02\x20" + bytes(12))
     node = NodeEsp32C6C1()
-    assert node.do_flash("firmware.bin", binary=True, redirect=False) == 0
-    esp_flash.assert_called_with("firmware.bin", True, 0)
+    assert node.do_flash(str(image), binary=False, redirect=False) == 0
+    esp_flash.assert_called_with(str(image), True, 0)
+    assert node.do_flash(str(image), binary=True, redirect=False) == 0
+    esp_flash.assert_called_with(str(image), True, 0)
     assert node.do_flash(None, redirect=False) == 0
     esp_flash.assert_called_with(NodeEsp32C6C1.FW_IDLE, True, 0)

@@ -96,8 +96,10 @@ class GatewayManager:  # pylint:disable=too-many-instance-attributes
         >>> GatewayManager._board_require_power_cycle("m3")
         False
         """
-        return re.match("^nrf52[0-9]{0,3}dk$", board) is not None or \
-                re.match("^lopy4$", board) is not None
+        return (
+            re.match("^nrf52[0-9]{0,3}dk$", board) is not None
+            or re.match("^lopy4$", board) is not None
+        )
 
     # R0913 too many arguments 6/5
     @common.synchronous("rlock")
@@ -139,7 +141,7 @@ class GatewayManager:  # pylint:disable=too-many-instance-attributes
         except ValueError as err:
             LOGGER.error("%r", err)
             return 1
-        if not elftarget.is_compatible_with_node(firmware_path, self.open_node):
+        if not self._firmware_target_ok(firmware_path, self.open_node):
             LOGGER.error("Invalid firmware target, aborting experiment.")
             return 1
 
@@ -347,6 +349,16 @@ class GatewayManager:  # pylint:disable=too-many-instance-attributes
             LOGGER.error("Reset failed on %s node: %d", node, ret)
         return ret
 
+    @staticmethod
+    def _firmware_target_ok(firmware_path, node, binary=False):
+        """Whether the firmware can be given to `node`: an ELF of its target,
+        or anything for a binary file and the nodes flashed with binary
+        images only (BINARY_FIRMWARE_ONLY, they check the file themselves)
+        """
+        if binary or getattr(node, "BINARY_FIRMWARE_ONLY", False):
+            return True
+        return elftarget.is_compatible_with_node(firmware_path, node)
+
     @common.synchronous("rlock")
     @logger_call("Gateway Manager : Flash of node")
     def node_flash(self, node, firmware_path, binary=False, offset=0):
@@ -363,7 +375,7 @@ class GatewayManager:  # pylint:disable=too-many-instance-attributes
 
         target_node = self._nodes[node]
 
-        if not binary and not elftarget.is_compatible_with_node(firmware_path, target_node):
+        if not self._firmware_target_ok(firmware_path, target_node, binary):
             LOGGER.error("Invalid firmware target, not flashing.")
             return 1
 
