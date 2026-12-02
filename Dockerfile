@@ -45,6 +45,9 @@
 ARG DEBIAN_RELEASE=trixie
 # Base of the rootfs target
 ARG LINUX_BASE_IMAGE=fitiotlab/iot-lab-linux-base:latest
+# esptool of the ESP32 open nodes (utils/esp.py runs esptool.py): Debian has
+# 4.7, the gateways run 4.11, installed with pip on the Debian dependencies
+ARG ESPTOOL_VERSION=4.11.0
 
 # Optional input, empty unless given as a named build context:
 #   jlink: extracted Segger J-Link software for the target architecture,
@@ -291,13 +294,19 @@ RUN apt-get update && \
         mosquitto \
         openssh-client \
         python3 \
+        python3-argcomplete \
+        python3-bitstring \
         python3-bottle \
+        python3-cryptography \
+        python3-ecdsa \
         python3-intelhex \
         python3-libgpiod \
         python3-paste \
         python3-pip \
         python3-pyelftools \
+        python3-reedsolo \
         python3-serial \
+        python3-yaml \
         rtl-sdr \
         socat \
         sudo \
@@ -312,8 +321,10 @@ COPY --from=jlink / /usr/local/share/JLink/
 RUN ldconfig
 
 # Gateway code, dependencies from the Debian packages above
+ARG ESPTOOL_VERSION
 COPY . /tmp/gateway
-RUN pip install --no-cache-dir --no-deps --break-system-packages /tmp/gateway && \
+RUN pip install --no-cache-dir --no-deps --break-system-packages /tmp/gateway \
+        esptool==${ESPTOOL_VERSION} && \
     install -D -m 644 -t /etc/udev/rules.d /tmp/gateway/bin/rules.d/*.rules && \
     install -D -m 755 /tmp/gateway/bin/init_script/gateway-server-daemon \
         /usr/local/sbin/gateway-server-daemon && \
@@ -347,7 +358,17 @@ RUN apt-get update && \
         libsqlite3-0 \
         libxml2 \
         mosquitto \
+        python3-argcomplete \
+        python3-bitstring \
+        python3-cryptography \
+        python3-ecdsa \
+        python3-intelhex \
         python3-libgpiod \
+        python3-reedsolo \
+        # reset of the ESP32 and LoPy4 open nodes of the Raspberry Pi gateways
+        python3-rpi.gpio \
+        python3-serial \
+        python3-yaml \
         rtl-sdr \
         uhubctl \
         && \
@@ -357,8 +378,10 @@ COPY --from=tools /out/ /
 COPY --from=jlink / /usr/local/share/JLink/
 RUN ldconfig
 
+ARG ESPTOOL_VERSION
 COPY . /tmp/gateway
-RUN pip install --no-cache-dir --no-deps --force-reinstall --break-system-packages /tmp/gateway && \
+RUN pip install --no-cache-dir --no-deps --force-reinstall --break-system-packages /tmp/gateway \
+        esptool==${ESPTOOL_VERSION} && \
     install -D -m 644 -t /etc/udev/rules.d /tmp/gateway/bin/rules.d/*.rules && \
     install -D -m 755 /tmp/gateway/bin/init_script/gateway-server-daemon \
         /usr/local/sbin/gateway-server-daemon && \
