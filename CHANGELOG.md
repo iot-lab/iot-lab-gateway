@@ -1,6 +1,61 @@
 Changelog
 =========
 
+Version 2.13.0
+--------------
+
++ General
+  - Python 3 only: Python 2.7 and 3.5 to 3.9 dropped, Python 3.10 to 3.14
+  - pyproject.toml (hatchling) instead of setup.py, code formatted with
+    black, isort and ruff
+  - Gateways with several open nodes on OpenOCD (serial redirection bound to
+    an address)
+
++ Measures
+  - Measures outputs of the profile: OML, JSON lines files and streaming
+  - Streaming of the measures with Fluent Bit to the ingest proxy, with the
+    destinations of the profile
+  - GPIO events of the open nodes: lines of the control node (M3, A8-M3) and
+    lines of the gateway (libgpiod, Raspberry Pi gateways), named from gpio0
+  - control_node_serial 1.0.0, control node firmware with the GPIO events
+
++ Open Nodes
+  - New Raspberry Pi Pico (rpi-pico) and Raspberry Pi Pico 2 (rpi_pico_2)
+  - New Nordic nRF5340 DK (nrf5340dk) and nRF54L15 DK (nrf54l15dk)
+  - New Espressif ESP32-C6-DevKitC-1 (esp32_c6c1) and Pycom LoPy4 (lopy4),
+    flashed with esptool, binary images only for the ESP32-C6
+  - New OpenMote-B (openmoteb), with the Segger J-Link toolchain
+  - New ST STM32F746G-DISCO and STM32F7508-DK
+  - New Qorvo DWM3001 (dwm3001)
+  - DAPLink boards on a common base, DWM1001 on the J-Link base
+  - Pycom: expansion board 3.1, erase sequence of MicroPython 1.20.0.rc13,
+    consumption measures
+  - nRF52, nRF53 and nRF54L: firmwares locking the debug access refused,
+    locked nodes recovered
+  - J-Link probes with USB PID 0x1025
+  - Fox and PhyNode removed
+
++ Control Nodes
+  - New Raspberry Pi 3 B+ control node (rpi3bplus): open node powered through
+    its USB port
+  - Unique type of the RPi3 control node, open node power commands of the
+    "no" control node
+
++ Gateway images
+  - Docker image on Debian trixie with the production tools
+  - Root filesystem image of the gateways on iot-lab-linux-base, the gateway
+    tools cross-compiled in it, A8 NAND tools and mtd-rw kernel
+  - OpenOCD from main (the 2020 revision kept as openocd-legacy), OpenOCD 0.12
+    for the rpi-pico nodes
+  - Fluent Bit, libgpiod and esptool 4.11; J-Link in the local images only
+  - udev rules: GPIO chips and FT2232 of the M3 and A8-M3 for the gateway
+    server, no link of the users followed by the gateway
+
++ Tests and CI
+  - GitHub Actions integration tests on the nodes (disabled: self-hosted
+    runner offline)
+  - Copying header in every file
+
 Version 2.12.0
 --------------
 
