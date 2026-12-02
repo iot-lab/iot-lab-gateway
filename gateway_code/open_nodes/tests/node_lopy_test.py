@@ -43,12 +43,14 @@ def _patches():
 
 
 def _start():
+    """Start the patches, return the mocks by name"""
     mocks = [p.start() for p in _patches()]
     names = ["wait_tty", "wait_no_tty", "sleep", "start", "stop", "flash", "pulse", "call"]
     return dict(zip(names, mocks))
 
 
 def teardown_function():
+    """Stop the patches of _start"""
     patch.stopall()
 
 
