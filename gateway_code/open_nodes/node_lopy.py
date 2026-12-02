@@ -30,7 +30,9 @@ import time
 
 try:
     from RPi import GPIO
-except ImportError:
+except (ImportError, RuntimeError):
+    # not installed, or not a Raspberry Pi (the A8 is armv7l too: RPi.GPIO
+    # raises RuntimeError at import)
     GPIO = None
 
 from gateway_code import common
