@@ -1,0 +1,4 @@
+# GPIO chips of the gateway (libgpiod): the gateway server, www-data in the
+# dialout group, reads the GPIO events of the open nodes wired to them and
+# drives their reset lines (Raspberry Pi gateways)
+SUBSYSTEM=="gpio", KERNEL=="gpiochip*", GROUP="dialout", MODE="0660"
