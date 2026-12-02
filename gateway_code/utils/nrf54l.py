@@ -17,6 +17,7 @@
 # liability.
 #
 # The fact that you are presently reading this means that you have had
+# knowledge of the CeCILL license and that you accept its terms.
 
 
 """Check that a firmware for nRF54L boards doesn't lock the debug access.
