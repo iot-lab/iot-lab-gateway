@@ -61,3 +61,47 @@ def test_node_esp32_c6_c1_flash_binary(esp_flash, _sleep, _no_tty, wait_tty, tmp
     esp_flash.assert_called_with(str(image), True, 0)
     assert node.do_flash(None, redirect=False) == 0
     esp_flash.assert_called_with(NodeEsp32C6C1.FW_IDLE, True, 0)
+
+
+@patch("gateway_code.utils.gpio_line.pulse", return_value=0)
+@patch("gateway_code.utils.serial_redirection.SerialRedirection.stop", return_value=0)
+@patch("gateway_code.utils.serial_redirection.SerialRedirection.start", return_value=0)
+@patch("gateway_code.common.wait_tty", return_value=0)
+@patch("gateway_code.common.wait_no_tty", return_value=0)
+@patch("time.sleep")
+@patch("gateway_code.utils.esp.Esp.flash", return_value=0)
+def test_node_esp32_c6_c1_setup_teardown(
+    esp_flash, _sleep, _no_tty, _tty, start, stop, pulse, tmp_path
+):  # pylint:disable=too-many-arguments
+    """Setup flashes the firmware, teardown the idle one, reset pulses GPIO17"""
+    image = tmp_path / "firmware.bin"
+    image.write_bytes(b"\xe9" + bytes(15))
+    node = NodeEsp32C6C1()
+    assert node.programmer is node.esp
+    assert node.status() == 0
+
+    assert node.setup(str(image)) == 0
+    esp_flash.assert_called_with(str(image), True, 0)
+    start.assert_called_once()
+    stop.assert_not_called()
+
+    assert node.teardown() == 0
+    esp_flash.assert_called_with(NodeEsp32C6C1.FW_IDLE, True, 0)
+    stop.assert_called_once()
+
+    start.reset_mock()
+    stop.reset_mock()
+    assert node.flash(str(image), binary=True) == 0
+    stop.assert_called_once()
+    start.assert_called_once()
+
+    assert node.reset() == 0
+    pulse.assert_called_once_with("GPIO17")
+
+
+def test_node_esp32_c6_c1_missing_file(tmp_path):
+    """A file that can't be read isn't an ELF: esptool reports the error"""
+    # pylint:disable=import-outside-toplevel
+    from gateway_code.open_nodes.node_esp32_c6_c1 import _is_elf
+
+    assert not _is_elf(str(tmp_path / "missing.bin"))

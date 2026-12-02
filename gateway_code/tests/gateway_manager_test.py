@@ -319,3 +319,48 @@ def test_firmware_target_ok(is_compatible):
     assert check("fw.bin", _ElfNode, binary=True)
     assert check("fw.bin", _BinaryOnlyNode)
     is_compatible.assert_not_called()
+
+
+def _manager_with_nodes(open_type, cn_type):
+    """GatewayManager with mock nodes, without its configuration"""
+    # pylint:disable=import-outside-toplevel
+    from threading import RLock
+
+    g_m = gateway_manager.GatewayManager.__new__(gateway_manager.GatewayManager)
+    g_m.rlock = RLock()
+    g_m.open_node = mock.Mock(TYPE=open_type, BINARY_FIRMWARE_ONLY=True)
+    g_m.open_node.flash.return_value = 0
+    g_m.control_node = mock.Mock(TYPE=cn_type)
+    g_m.control_node.open_stop.return_value = 0
+    g_m.control_node.open_start.return_value = 0
+    g_m._nodes = {
+        "control": g_m.control_node,
+        "open": g_m.open_node,
+    }  # pylint:disable=protected-access
+    return g_m
+
+
+def test_node_flash_lopy4_power_cycle():
+    """A LoPy4 is power cycled after a flash when the control node can"""
+    g_m = _manager_with_nodes("lopy4", "rpi3bplus")
+    assert g_m.node_flash("open", "fw.bin", True, 0) == 0
+    g_m.open_node.flash.assert_called_once_with("fw.bin", True, 0)
+    g_m.control_node.open_stop.assert_called_once()
+    g_m.control_node.open_start.assert_called_once()
+
+    g_m = _manager_with_nodes("lopy4", "no")
+    assert g_m.node_flash("open", "fw.bin", True, 0) == 0
+    g_m.control_node.open_stop.assert_not_called()
+
+    g_m = _manager_with_nodes("esp32_c6c1", "rpi3bplus")
+    assert g_m.node_flash("open", "fw.bin", True, 0) == 0
+    g_m.control_node.open_stop.assert_not_called()
+
+
+@mock.patch("gateway_code.utils.elftarget.is_compatible_with_node", return_value=False)
+def test_node_flash_invalid_target(_is_compatible):
+    """An ELF of another target is refused, nothing is flashed"""
+    g_m = _manager_with_nodes("m3", "iotlab")
+    g_m.open_node.BINARY_FIRMWARE_ONLY = False
+    assert g_m.node_flash("open", "fw.elf", False, 0) == 1
+    g_m.open_node.flash.assert_not_called()

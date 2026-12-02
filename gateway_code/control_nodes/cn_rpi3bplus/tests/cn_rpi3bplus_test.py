@@ -106,3 +106,25 @@ class TestCnRPI3bplus(unittest.TestCase):
 
         assert cn_rpi3bplus.open_node_state == "stop"
         assert ret == 2
+
+    @mock.patch("gateway_code.config.read_config", return_value="1_1.3")
+    @mock.patch("os.path.isfile", return_value=True)
+    def test_cn_rpi3bplus_usbport_config(self, _isfile, _read_config, call):
+        """The USB port of the open node comes from conf/on_usbport"""
+        call.return_value = 0
+        cn_rpi3bplus = ControlNodeRpi3bplus("test", None)
+        assert cn_rpi3bplus.open_stop() == 0
+        call.assert_called_with(
+            args=["sudo", "udevadm", "trigger", "--action=remove", "/sys/bus/usb/devices/1-1.3"]
+        )
+
+    def test_cn_rpi3bplus_experiment(self, call):
+        """Experiment start and stop: profile set, then default and power on"""
+        call.return_value = 0
+        cn_rpi3bplus = ControlNodeRpi3bplus("test", None)
+        profile = mock.Mock()
+        assert cn_rpi3bplus.start_experiment(profile) == 0
+        assert cn_rpi3bplus.profile is profile
+        assert cn_rpi3bplus.stop_experiment() == 0
+        assert cn_rpi3bplus.profile is cn_rpi3bplus.default_profile
+        assert cn_rpi3bplus.open_node_state == "start"
