@@ -14,9 +14,6 @@ dependencies = [
     "pyserial",
     "pyelftools",
     "intelhex",
-    # Raspberry Pi only (reset of the ESP32 and LoPy4 open nodes): no wheel
-    # for other machines, the nodes import it optionally
-    "RPi.GPIO; platform_machine == 'armv7l' or platform_machine == 'aarch64'",
     "esptool~=4.11.0",
 ]
 

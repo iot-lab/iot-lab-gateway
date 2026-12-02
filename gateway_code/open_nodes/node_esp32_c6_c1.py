@@ -26,17 +26,11 @@ Open Node Espressif ESP32-C6-DevKitC-1
 import logging
 import time
 
-try:
-    from RPi import GPIO
-except (ImportError, RuntimeError):
-    # not installed, or not a Raspberry Pi (the A8 is armv7l too: RPi.GPIO
-    # raises RuntimeError at import)
-    GPIO = None
-
 from gateway_code import common
 from gateway_code.common import logger_call
 from gateway_code.config import static_path
 from gateway_code.open_nodes.common.node_bin import NodeBinBase
+from gateway_code.utils import gpio_line
 from gateway_code.utils.esp import Esp
 from gateway_code.utils.serial_redirection import SerialRedirection
 
@@ -67,7 +61,8 @@ class NodeEsp32C6C1(NodeBinBase):
     FW_AUTOTEST = static_path("esp32-c6c1_autotest.bin")
 
     OFFSET = 0x00000
-    GPIO_RESET = 17  # Raspberry (11 pin)
+    # reset line, a GPIO of the Raspberry Pi gateway (libgpiod line name)
+    GPIO_RESET = "GPIO17"
 
     ESPTOOL_CONF = {"tty": TTY, "baudrate": 921600, "chip": "esp32-c6"}
 
@@ -171,19 +166,8 @@ class NodeEsp32C6C1(NodeBinBase):
     @logger_call("ESP32-C6C1: Reset OpenNode")
     def esp_reset(self):
         """Hard reset board"""
-        if GPIO is None:
-            LOGGER.warning("No RPi.GPIO module available, cannot reset")
-            return 1
         LOGGER.debug("Reset ESP32-C6C1 board")
-        GPIO.setmode(GPIO.BCM)
-        GPIO.setup(self.GPIO_RESET, GPIO.OUT)
-        time.sleep(0.2)
-        GPIO.output(self.GPIO_RESET, GPIO.HIGH)
-        time.sleep(0.2)
-        GPIO.output(self.GPIO_RESET, GPIO.LOW)
-        time.sleep(0.2)
-        GPIO.cleanup()
-        return 0
+        return gpio_line.pulse(self.GPIO_RESET)
 
     def status(self):
         """Check ESP32-C6C1 node status"""
