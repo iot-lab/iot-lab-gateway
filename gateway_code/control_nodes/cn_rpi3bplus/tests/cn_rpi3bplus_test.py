@@ -19,18 +19,19 @@
 # The fact that you are presently reading this means that you have had
 # knowledge of the CeCILL license and that you accept its terms.
 
-""" gateway_code.control_node (RPI3bplus) unit tests files """
+"""gateway_code.control_node (RPI3bplus) unit tests files"""
 
 import shutil
 import tempfile
 import unittest
+
 import mock
 
 from gateway_code.control_nodes.cn_rpi3bplus import ControlNodeRpi3bplus
 from gateway_code.utils import subprocess_timeout
 
 
-@mock.patch('gateway_code.utils.subprocess_timeout.call')
+@mock.patch("gateway_code.utils.subprocess_timeout.call")
 class TestCnRPI3bplus(unittest.TestCase):
     """Unittest class for RPI3bplus control node."""
 
@@ -41,13 +42,13 @@ class TestCnRPI3bplus(unittest.TestCase):
         mock.patch.stopall()
         shutil.rmtree(self.temp_dir)
 
-    def test_cn_rpi3plus_basic(self, call):  # pylint:disable=no-self-use
+    def test_cn_rpi3plus_basic(self, call):
         """Test basic empty features of RPI3bplus control node."""
         call.return_value = 0
 
         # Setup doesn't nothing but is required. It always returns 0
         assert ControlNodeRpi3bplus.setup() == 0
-        cn_rpi3bplus = ControlNodeRpi3bplus('test', None)
+        cn_rpi3bplus = ControlNodeRpi3bplus("test", None)
 
         # Flash and status does nothing
         assert cn_rpi3bplus.flash() == 0
@@ -56,41 +57,52 @@ class TestCnRPI3bplus(unittest.TestCase):
         assert cn_rpi3bplus.autotest_teardown(None) == 0
         assert cn_rpi3bplus.programmer is None
 
-    def test_cn_rpi3bplus_open_start_stop(self, call):  # pylint:disable=no-self-use
+    def test_cn_rpi3bplus_open_start_stop(self, call):
         """Test open node start calls the right command."""
         call.return_value = 0
 
-        cn_rpi3bplus = ControlNodeRpi3bplus('test', None)
+        cn_rpi3bplus = ControlNodeRpi3bplus("test", None)
 
-        cn_rpi3bplus.start('test')
+        # arguments of GatewayManager.exp_start: exp_id, exp_files, socket_addr,
+        # stream_period_ms
+        assert cn_rpi3bplus.start("test", {}, None, 0) == 0
         assert call.call_count == 1
-        call.assert_called_with(args=['sudo', '/usr/bin/uhubctl',
-                                      '-l', '1-1', '-p', '2', '-a', '1'])
-        assert cn_rpi3bplus.open_node_state == 'start'
+        call.assert_called_with(
+            args=["sudo", "/usr/bin/uhubctl", "-l", "1-1", "-p", "2", "-a", "1"]
+        )
+        assert cn_rpi3bplus.open_node_state == "start"
 
         call.call_count = 0
         cn_rpi3bplus.stop()
 
         assert call.call_count == 2
-        # FIXME: how call two times with mock
-        # call.assert_has_calls([call(args=['sudo', '/usr/bin/uhubctl', '-l',
-        #                     '1-1', '-p', '2', '-a', '3']),
-        #                        call(args=['sudo', 'udevadm', 'trigger',
-        #                    '--action=remove', '/sys/bus/usb/devices/1-1.2'])])
-        assert cn_rpi3bplus.open_node_state == 'stop'
+        call.assert_has_calls(
+            [
+                mock.call(args=["sudo", "/usr/bin/uhubctl", "-l", "1-1", "-p", "2", "-a", "3"]),
+                mock.call(
+                    args=[
+                        "sudo",
+                        "udevadm",
+                        "trigger",
+                        "--action=remove",
+                        "/sys/bus/usb/devices/1-1.2",
+                    ]
+                ),
+            ]
+        )
+        assert cn_rpi3bplus.open_node_state == "stop"
 
-    def test_cn_rpi3bplus_timeout(self, call):  # pylint:disable=no-self-use
+    def test_cn_rpi3bplus_timeout(self, call):
         """Test open node start/stop with timeout."""
-        call.side_effect = subprocess_timeout.TimeoutExpired(mock.Mock("test"),
-                                                             'timeout')
+        call.side_effect = subprocess_timeout.TimeoutExpired(mock.Mock("test"), "timeout")
 
-        cn_rpi3bplus = ControlNodeRpi3bplus('test', None)
-        ret = cn_rpi3bplus.start('test')
+        cn_rpi3bplus = ControlNodeRpi3bplus("test", None)
+        ret = cn_rpi3bplus.start("test")
 
-        assert cn_rpi3bplus.open_node_state == 'stop'
+        assert cn_rpi3bplus.open_node_state == "stop"
         assert ret == 1
 
         ret = cn_rpi3bplus.stop()
 
-        assert cn_rpi3bplus.open_node_state == 'stop'
+        assert cn_rpi3bplus.open_node_state == "stop"
         assert ret == 2
