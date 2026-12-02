@@ -28,18 +28,11 @@ import logging
 import shlex
 import time
 
-try:
-    from RPi import GPIO
-except (ImportError, RuntimeError):
-    # not installed, or not a Raspberry Pi (the A8 is armv7l too: RPi.GPIO
-    # raises RuntimeError at import)
-    GPIO = None
-
 from gateway_code import common
 from gateway_code.common import logger_call
 from gateway_code.config import static_path
 from gateway_code.open_nodes.common.node_bin import NodeBinBase
-from gateway_code.utils import subprocess_timeout
+from gateway_code.utils import gpio_line, subprocess_timeout
 from gateway_code.utils.esp import Esp
 from gateway_code.utils.serial_redirection import SerialRedirection
 
@@ -57,7 +50,8 @@ class NodeLopy(NodeBinBase):
     FW_AUTOTEST = static_path("lopy_autotest.bin")
 
     OFFSET = 0x00000
-    GPIO_RESET = 4  # Raspberry GPIO4V
+    # reset line, a GPIO of the Raspberry Pi gateway (libgpiod line name)
+    GPIO_RESET = "GPIO4"
 
     ESPTOOL_CONF = {"tty": TTY, "baudrate": 921600, "chip": "esp32"}
 
@@ -170,19 +164,8 @@ class NodeLopy(NodeBinBase):
     @logger_call("Lopy: Reset OpenNode")
     def esp_reset(self):
         """Hard reset board"""
-        if GPIO is None:
-            LOGGER.warning("No RPi.GPIO module available, cannot reset")
-            return 1
         LOGGER.debug("Reset LoPy board")
-        GPIO.setmode(GPIO.BCM)
-        GPIO.setup(self.GPIO_RESET, GPIO.OUT)
-        time.sleep(0.2)
-        GPIO.output(self.GPIO_RESET, GPIO.HIGH)
-        time.sleep(0.2)
-        GPIO.output(self.GPIO_RESET, GPIO.LOW)
-        time.sleep(0.2)
-        GPIO.cleanup()
-        return 0
+        return gpio_line.pulse(self.GPIO_RESET)
 
     @logger_call("Lopy: Enable OpenNode firmware download")
     def esp_flash_enable(self):

@@ -365,8 +365,6 @@ RUN apt-get update && \
         python3-intelhex \
         python3-libgpiod \
         python3-reedsolo \
-        # reset of the ESP32 and LoPy4 open nodes of the Raspberry Pi gateways
-        python3-rpi.gpio \
         python3-serial \
         python3-yaml \
         rtl-sdr \
