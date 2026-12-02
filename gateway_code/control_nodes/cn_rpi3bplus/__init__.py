@@ -21,19 +21,18 @@
 
 """Control Node experiment implementation RPI3 ControlNode."""
 
-import os.path
 import logging
+import os.path
 import shlex
 
+from gateway_code import config
 from gateway_code.common import logger_call
 from gateway_code.nodes import ControlNodeBase
 from gateway_code.utils import subprocess_timeout
 
-from gateway_code import config
+LOGGER = logging.getLogger("gateway_code")
 
-LOGGER = logging.getLogger('gateway_code')
-
-LOCAL_CONFIG_DIR = '/var/local/config'
+LOCAL_CONFIG_DIR = "/var/local/config"
 
 # Start power for all USB devices on hub
 # ./uhubctl-bin -l 1-1 -p 2 -a 1
@@ -47,30 +46,33 @@ UHUBCTL_BIN = "sudo /usr/bin/uhubctl -l 1-1 -p 2 -a {}"
 # | port 1-1.1.2 | port 1-1.3 |
 # | port 1-1.1.3 | port 1-1.2 |
 # +--------------+------------+
-ON_USBPORT_CONFIG = os.path.join(LOCAL_CONFIG_DIR, 'on_usbport')
-ON_USBPORT_DEFAULT = '1-1.2'
+ON_USBPORT_CONFIG = os.path.join(LOCAL_CONFIG_DIR, "on_usbport")
+ON_USBPORT_DEFAULT = "1-1.2"
 UDEVADM_BIN = "sudo udevadm trigger --action=remove /sys/bus/usb/devices/{}"
 
-def _call_cmd(command_str):
-    """ Run the given command_str."""
 
-    kwargs = {'args': shlex.split(command_str)}
+def _call_cmd(command_str):
+    """Run the given command_str."""
+
+    kwargs = {"args": shlex.split(command_str)}
     try:
         return subprocess_timeout.call(**kwargs)
     except subprocess_timeout.TimeoutExpired as exc:
         LOGGER.error("Command '%s' timeout: %s", command_str, exc)
         return 1
 
+
 class ControlNodeRpi3bplus(ControlNodeBase):
-    """ No Control Node """
-    TYPE = 'rpi3bplus'
-    FEATURES = ['open_node_power']
+    """No Control Node"""
+
+    TYPE = "rpi3bplus"
+    FEATURES = ["open_node_power"]
 
     def __init__(self, node_id, default_profile):
         self.node_id = node_id
         self.default_profile = default_profile
         self.profile = self.default_profile
-        self.open_node_state = 'stop'
+        self.open_node_state = "stop"
 
     @property
     def programmer(self):
@@ -78,17 +80,19 @@ class ControlNodeRpi3bplus(ControlNodeBase):
         return None
 
     @logger_call("Control node: Start")
-    def start(self, exp_id, exp_files=None):  # pylint:disable=unused-argument
-        """ Start ControlNode serial interface """
+    def start(
+        self, exp_id, exp_files=None, socket_addr=None, stream_period_ms=0
+    ):  # pylint:disable=unused-argument
+        """Start ControlNode serial interface"""
         ret_val = 0
-        ret_val += self.open_start('dc')
+        ret_val += self.open_start("dc")
         return ret_val
 
     @logger_call("Control node: Stop")
     def stop(self):
-        """ Start ControlNode """
+        """Start ControlNode"""
         ret_val = 0
-        ret_val += self.open_stop('dc')
+        ret_val += self.open_stop("dc")
         return ret_val
 
     @staticmethod
@@ -99,27 +103,27 @@ class ControlNodeRpi3bplus(ControlNodeBase):
 
     @logger_call("Control node: start power of open node")
     def open_start(self, power=None):  # pylint:disable=unused-argument
-        """ Start open node with 'power' source """
+        """Start open node with 'power' source"""
         ret_val = 0
         ret_val += _call_cmd(UHUBCTL_BIN.format("1"))
         if ret_val == 0:
-            self.open_node_state = 'start'
+            self.open_node_state = "start"
         return ret_val
 
     @logger_call("Control node: stop power of open node")
     def open_stop(self, power=None):  # pylint:disable=unused-argument
-        """ Stop open node with 'power' source """
+        """Stop open node with 'power' source"""
         # Default value if no configuration file provided
         on_usbport = ON_USBPORT_DEFAULT
         ret_val = 0
         ret_val += _call_cmd(UHUBCTL_BIN.format("3"))
         if os.path.isfile(ON_USBPORT_CONFIG):
             # read_config function invert '-' and '_'
-            on_usbport = config.read_config('on_usbport').replace('_', '-')
+            on_usbport = config.read_config("on_usbport").replace("_", "-")
             LOGGER.debug("Read USBPORT")
         ret_val += _call_cmd(UDEVADM_BIN.format(on_usbport))
         if ret_val == 0:
-            self.open_node_state = 'stop'
+            self.open_node_state = "stop"
         return ret_val
 
     @logger_call("Control node: Flash")
@@ -130,7 +134,7 @@ class ControlNodeRpi3bplus(ControlNodeBase):
 
     @logger_call("Control node: Start experiment")
     def start_experiment(self, profile):
-        """ Configure the experiment """
+        """Configure the experiment"""
         ret_val = 0
         ret_val += self.configure_profile(profile)
         return ret_val
@@ -140,7 +144,7 @@ class ControlNodeRpi3bplus(ControlNodeBase):
         """Cleanup the control node configuration."""
         ret_val = 0
         ret_val += self.configure_profile(None)
-        ret_val += self.open_start('dc')
+        ret_val += self.open_start("dc")
         return ret_val
 
     def autotest_setup(self, measures_handler):
@@ -153,11 +157,11 @@ class ControlNodeRpi3bplus(ControlNodeBase):
 
     @logger_call("Control node: profile configuration")
     def configure_profile(self, profile=None):
-        """ Configure the given profile on the control node """
-        LOGGER.info('Configure profile on Control Node')
+        """Configure the given profile on the control node"""
+        LOGGER.info("Configure profile on Control Node")
         self.profile = profile or self.default_profile
         return 0
 
     def status(self):
-        """ Check Control node status """
+        """Check Control node status"""
         return 0
