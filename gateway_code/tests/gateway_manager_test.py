@@ -124,7 +124,7 @@ class TestGatewayManagerOutputs(unittest.TestCase):
         self.profile.streaming.period = 100
         self.profile.events = None
 
-    @mock.patch("gateway_code.config.EXP_FILES_DIR", "./iotlab/")
+    @mock.patch("gateway_code.config.IOTLAB_USERS", "./iotlab/")
     def test_create_user_exp_files_outputs(self):
         self.g_m._create_user_exp_folders("user", 123)
         try:
