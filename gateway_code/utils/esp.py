@@ -21,34 +21,34 @@
 # knowledge of the CeCILL license and that you accept its terms.
 
 
-""" ESP tool commands """
+"""ESP tool commands"""
 
+import logging
 import os
 import shlex
 
-import logging
-
 from gateway_code import common
 from gateway_code.common import logger_call
+
 from . import subprocess_timeout
 
-
-LOGGER = logging.getLogger('gateway_code')
+LOGGER = logging.getLogger("gateway_code")
 
 OFFSET = "0x00000"
 
-class Esp(object):
-    """ Debugger class, implemented as a global variable storage """
 
-    _ESP_CONF_KEYS = {'baudrate', 'chip', 'tty'}
-    DEVNULL = open(os.devnull, 'w')
+class Esp:  # pylint:disable=too-few-public-methods
+    """Debugger class, implemented as a global variable storage"""
 
-    ESPTOOL_FLASH = 'esptool.py --chip {chip} --port {tty} --baud {baudrate} \
+    _ESP_CONF_KEYS = {"baudrate", "chip", "tty"}
+    DEVNULL = open(os.devnull, "w")
+
+    ESPTOOL_FLASH = "esptool.py --chip {chip} --port {tty} --baud {baudrate} \
                --before default_reset --after hard_reset write_flash \
                -z --flash_mode dio --flash_size detect \
-               {cmd}'
+               {cmd}"
 
-    FLASH = '{0} {1}'
+    FLASH = "{0} {1}"
 
     TIMEOUT = 100
 
@@ -58,38 +58,33 @@ class Esp(object):
         self.conf = esp_conf
         self.out = None if verb else self.DEVNULL
 
-
     @logger_call("Esptool: flash")
     def flash(self, fw_file, binary=True, offset=0):
-        """
-            Flash firmware
-            TODO return error if using elf instead of bin
-        """
+        """Flash firmware (the nodes refuse ELF files: see
+        node_esp32_c6_c1.do_flash)"""
         LOGGER.debug("binary: '%s'", binary)
         try:
             path = common.abspath(fw_file)
             if binary is False:
                 return self._call_cmd(self.FLASH.format(OFFSET, path))
-            else:
-                return self._call_cmd(self.FLASH.format(hex(offset), path))
+            return self._call_cmd(self.FLASH.format(hex(offset), path))
         except IOError as err:
-            LOGGER.error('%s', err)
+            LOGGER.error("%s", err)
             return 1
 
     def _call_cmd(self, command_str):
-        """ Create the subprocess for flash """
+        """Create the subprocess for flash"""
         kwargs = self._esp_args(command_str)
         try:
-            return subprocess_timeout.call(timeout=self.timeout,
-                                           **kwargs)
+            return subprocess_timeout.call(timeout=self.timeout, **kwargs)
         except subprocess_timeout.TimeoutExpired as exc:
             LOGGER.error("esptool flash '%s' timeout: %s", command_str, exc)
             return 1
 
     def _esp_args(self, command_str):
-        """ Get subprocess arguments for command_str """
+        """Get subprocess arguments for command_str"""
         # Generate full command arguments
         cmd = self.ESPTOOL_FLASH.format(cmd=command_str, **self.conf)
         args = shlex.split(cmd)
         LOGGER.debug("esptool command: '%s'", cmd)
-        return {'args': args, 'stdout': self.out, 'stderr': self.out}
+        return {"args": args, "stdout": self.out, "stderr": self.out}

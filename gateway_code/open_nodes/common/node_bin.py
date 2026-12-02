@@ -19,16 +19,16 @@
 # The fact that you are presently reading this means that you have had
 # knowledge of the CeCILL license and that you accept its terms.
 
-""" Experiment implementation of an open node that flash only bin files. """
+"""Experiment implementation of an open node that flash only bin files."""
+
 import logging
 
-from gateway_code.common import logger_call
 from gateway_code.nodes import OpenNodeBase
 
-LOGGER = logging.getLogger('gateway_code')
+LOGGER = logging.getLogger("gateway_code")
 
 
-class NodeBinBase(OpenNodeBase):
+class NodeBinBase(OpenNodeBase):  # pylint:disable=abstract-method
     # pylint:disable=no-member
     """Open  implementation."""
 
