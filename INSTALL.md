@@ -44,6 +44,7 @@ depending on which board you want to test or support:
 | cc2538-bsl     | firefly                        |
 | pyOCD          | microbit                       |
 | edbg(flash)    | samr21, arduino_zero           |
+| objcopy (binutils) | elf conversion for edbg, J-Link (openmote-b) and cc2538-bsl |
 
 #### openocd 0.9.0 ####
 
@@ -76,6 +77,15 @@ git clone https://github.com/ntfreak/openocd openocd10 && \
     make && \
     sudo make install && \
     cd .. && rm -rf openocd10
+```
+
+#### objcopy (binutils) ####
+
+Required by the edbg, J-Link (Segger, openmote-b) and cc2538-bsl flashers:
+they convert the elf firmware to binary or Intel hex with `objcopy`.
+
+```
+sudo apt-get install binutils
 ```
 
 #### avrdude ####
