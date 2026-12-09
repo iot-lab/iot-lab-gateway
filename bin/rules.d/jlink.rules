@@ -1,18 +1,21 @@
+# Every Segger J-Link probe, whatever its product id (J-Link PLUS and EDU
+# Mini 0101 of the openmote-b, OB 1015, 1025, 1061, 1069...): the gateway
+# server runs JLinkExe as www-data (group dialout). Without it the probe was
+# root only and JLinkExe failed with "Cannot connect to the probe/programmer"
+# (gateway image 2.13.1).
+SUBSYSTEM=="usb", ATTRS{idVendor}=="1366", MODE="0664", GROUP="dialout"
+
 # open nodes TTY
 SUBSYSTEM=="tty", ATTRS{idVendor}=="1366", ATTRS{idProduct}=="1015", SUBSYSTEMS=="usb", SYMLINK+="iotlab/ttyON_JLINK"
-SUBSYSTEM=="usb", ATTRS{idVendor}=="1366", ATTRS{idProduct}=="1015", MODE="0664", GROUP="dialout"
 
 SUBSYSTEM=="tty", ATTRS{idVendor}=="1366", ATTRS{idProduct}=="1025", SUBSYSTEMS=="usb", SYMLINK+="iotlab/ttyON_JLINK"
-SUBSYSTEM=="usb", ATTRS{idVendor}=="1366", ATTRS{idProduct}=="1025", MODE="0664", GROUP="dialout"
 
 # J-Link OB-nRF5340 (nRF54L15-DK): two virtual COM ports, the open node console
 # is the first one
 SUBSYSTEM=="tty", ATTRS{idVendor}=="1366", ATTRS{idProduct}=="1069", ENV{ID_USB_INTERFACE_NUM}=="00", SUBSYSTEMS=="usb", SYMLINK+="iotlab/ttyON_JLINK"
-SUBSYSTEM=="usb", ATTRS{idVendor}=="1366", ATTRS{idProduct}=="1069", MODE="0664", GROUP="dialout"
 
 # J-Link OB (nRF5340 DK, PID 1061): two virtual COM ports, the open node
 # console is the first one (P1.00/P1.01, the RIOT and NuttX default). The
 # second one (USB interface 2) is P0.20/P0.22, the Zephyr application core
 # default
 SUBSYSTEM=="tty", ATTRS{idVendor}=="1366", ATTRS{idProduct}=="1061", ENV{ID_USB_INTERFACE_NUM}=="00", SUBSYSTEMS=="usb", SYMLINK+="iotlab/ttyON_JLINK"
-SUBSYSTEM=="usb", ATTRS{idVendor}=="1366", ATTRS{idProduct}=="1061", MODE="0664", GROUP="dialout"
