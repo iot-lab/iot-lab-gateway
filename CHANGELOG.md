@@ -1,6 +1,14 @@
 Changelog
 =========
 
+Version 2.13.1
+--------------
+
++ Root filesystem image
+  - binutils: objcopy converts the firmware of the nodes flashed with
+    J-Link (openmote-b), edbg and cc2538-bsl; missing from 2.13.0, their
+    flash failed ("No such file or directory: 'objcopy'")
+
 Version 2.13.0
 --------------
 
