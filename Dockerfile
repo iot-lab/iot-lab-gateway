@@ -279,6 +279,7 @@ RUN apt-get update && \
     apt-get install -y --no-install-recommends \
         avarice \
         avrdude \
+        binutils \
         ca-certificates \
         curl \
         libftdi1-2 \
@@ -352,6 +353,7 @@ FROM ${LINUX_BASE_IMAGE} AS rootfs
 RUN apt-get update && \
     apt-get install -y --no-install-recommends \
         avarice \
+        binutils \
         curl \
         libjpeg62-turbo \
         libpopt0 \
