@@ -1,6 +1,14 @@
 Changelog
 =========
 
+Version 2.13.2
+--------------
+
++ udev
+  - every Segger J-Link probe for the dialout group: the J-Link of the
+    openmote-b (product id 0101) was root only, the gateway server could
+    not flash it ("Cannot connect to the probe/programmer")
+
 Version 2.13.1
 --------------
 
